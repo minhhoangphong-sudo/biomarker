@@ -75,6 +75,7 @@ h3{margin:0 0 8px;font-size:16px;font-weight:600}
 .status{margin:8px 0 0;font-size:13.5px;min-height:1.4em;color:var(--muted)}
 .status.ok{color:#86efac}.status.err{color:#fca5a5}.status.warn{color:#fcd34d}
 select{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#sheetPick{width:100%;margin-top:10px}#sheetPick[hidden]{display:none}
 
 /* ==========================================================================
    4. TAB DỰ ĐOÁN: NHẬP LIỆU
@@ -374,6 +375,7 @@ footer a{color:var(--soft)}
           <button type="button" class="btn sky" id="trySample">Thử với tệp mẫu</button>
           <button type="button" class="btn" id="dlSample">Tải tệp mẫu</button>
         </div>
+        <select id="sheetPick" hidden aria-label="Chọn mẫu (trang tính) trong tệp Excel"></select>
         <p class="status" id="fileMsg" role="status"></p>
       </div>
       <!-- HÌNH THỨC 2: nhập tự do -->
@@ -782,7 +784,7 @@ const SP = {}; for (const k in C) { SP[k] = makeSprite(C[k], false); SP[k + 'S']
 
 /* ---------- dữ liệu của mẫu (do trang nạp vào qua setData) ---------- */
 let D = null;             // { src, verdict, state, demo, genes[], surv{user,healthy,hr,method}, net{genes[],hubs[]} }
-let mode = 'sample';      // 'sample' = mẫu vừa nhập, 'healthy' = đối chứng khỏe mạnh
+let mode = 'sample';      // 'sample' = mẫu vừa nhập (hoặc mẫu ví dụ khi chưa nhập), 'healthy' = đối chứng khỏe mạnh
 let SCALE = 12;
 const GENES = [], MR = 26, MH = [];
 const PERM = Array.from({ length: 100 }, (_, i) => (i + .5) / 100).sort(() => R() - .5);   // ngưỡng sống của 100 người, xếp ngẫu nhiên lên lưới
@@ -1078,7 +1080,7 @@ function paintBars() {
   });
   $('#barsNote').textContent = mode === 'sample'
     ? `${GENES.length} gen đóng góp nhiều nhất trong mẫu, theo log2(TPM + 1). Vạch trắng là mức khỏe mạnh. Đỏ: cao hơn ngưỡng, xanh: thấp hơn ngưỡng, trắng: trong ngưỡng.`
-    : `Cùng các gen đó ở mức khỏe mạnh (Panel Khỏe mạnh). Bấm "Mẫu vừa nhập" để so sánh.`;
+    : `Cùng các gen đó ở mức khỏe mạnh (Panel Khỏe mạnh). Bấm "${D && D.demo ? 'Mẫu ví dụ' : 'Mẫu vừa nhập'}" để so sánh.`;
 }
 function syncT() { const r = $('#simT'); if (r && !scrub) r.value = Math.min(120, Math.round(simT)); paintSurvRead(); }
 function syncPlay() { const b = $('#simPlay'); b.textContent = playing ? 'Tạm dừng' : 'Chạy thời gian'; b.setAttribute('aria-pressed', playing ? 'true' : 'false'); }
@@ -1168,6 +1170,7 @@ requestAnimationFrame(frame);
 // Giao diện cho phần còn lại của trang: nạp dữ liệu của một mẫu và dựng lại toàn bộ cảnh
 return {
   setData(data) {
+    { const b = document.getElementById('modeS'); if (b) b.textContent = data && data.demo ? 'Mẫu ví dụ' : 'Mẫu vừa nhập'; }
     D = data;
     SCALE = Math.max(10, ...D.genes.flatMap(g => [g.h, g.s])) * 1.05;
     GENES.length = 0; MH.length = 0;
@@ -1426,19 +1429,40 @@ function loadText(text, name) {
   inputSource = 'Tệp ' + name; describeInput();
   setMsg($('#fileMsg'), 'ok', `Đã đọc ${name}: ${rows.length} dòng dữ liệu. Kiểm tra ở ô bên phải rồi bấm Chạy Dự đoán AI.`);
 }
+// Tệp Excel nhiều trang tính: mỗi trang là một mẫu (2 cột gen, giá trị); trang hướng dẫn/tổng hợp được bỏ qua
+let WB = null, WB_NAME = '';
+function loadSheet(i) {
+  const n = WB.SheetNames[i]; loadText(XLSX.utils.sheet_to_csv(WB.Sheets[n]), `${WB_NAME} › ${n}`);
+}
+function openWorkbook(wb, name) {
+  WB = wb; WB_NAME = name;
+  const pick = $('#sheetPick'); pick.textContent = '';
+  // chỉ nhận trang tính mà ít nhất một nửa số dòng có tên gen hợp lệ (bỏ trang hướng dẫn, danh sách, đáp án…)
+  const data = wb.SheetNames.map((n, i) => {
+    if (/hướng dẫn|huong dan|tổng hợp|tong hop|đáp án|dap an|danh sách|readme|guide/i.test(n)) return { n, i, k: 0 };
+    const rows = parseGeneText(XLSX.utils.sheet_to_csv(wb.Sheets[n]), false).rows, k = rows.filter(r => r.sym).length;
+    return { n, i, k: k && k >= rows.length / 2 ? rows.length : 0 };
+  }).filter(s => s.k > 0);
+  if (!data.length) { pick.hidden = true; setMsg($('#fileMsg'), 'err', `Không có trang tính nào trong ${name} chứa 2 cột tên gen và giá trị.`); return; }
+  pick.hidden = data.length < 2;
+  data.forEach(s => { const o = el('option', null, pick, `${s.n} (${s.k} gen)`); o.value = s.i; });
+  loadSheet(data[0].i);
+  if (data.length > 1) setMsg($('#fileMsg'), 'ok', `Tệp ${name} có ${data.length} mẫu (trang tính). Đang nạp "${data[0].n}"; chọn mẫu khác ở ô bên dưới rồi bấm Chạy Dự đoán AI.`);
+}
 function readFile(f) {
   if (!f) return;
   if (f.size > 5 * 1024 * 1024) { setMsg($('#fileMsg'), 'err', 'Tệp lớn hơn 5 MB. Hãy chỉ giữ 2 cột gen và giá trị.'); return; }
   if (/\.(xlsx|xls)$/i.test(f.name)) {   // Excel: đọc trang tính đầu tiên bằng thư viện SheetJS
     if (!window.XLSX) { setMsg($('#fileMsg'), 'err', 'Chưa tải được bộ đọc Excel (cần mạng). Hãy lưu tệp dưới dạng CSV rồi tải lên.'); return; }
     const rd = new FileReader();
-    rd.onload = () => { try { const wb = XLSX.read(new Uint8Array(rd.result), { type: 'array' }); loadText(XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]), f.name); } catch (e) { setMsg($('#fileMsg'), 'err', 'Không đọc được tệp Excel này.'); } };
+    rd.onload = () => { try { openWorkbook(XLSX.read(new Uint8Array(rd.result), { type: 'array' }), f.name); } catch (e) { setMsg($('#fileMsg'), 'err', 'Không đọc được tệp Excel này.'); } };
     rd.readAsArrayBuffer(f); return;
   }
   if (!/\.(csv|tsv|txt)$/i.test(f.name)) { setMsg($('#fileMsg'), 'err', 'Chỉ nhận tệp .csv, .tsv, .txt, .xlsx hoặc .xls.'); return; }
   const rd = new FileReader(); rd.onload = () => loadText(String(rd.result), f.name); rd.onerror = () => setMsg($('#fileMsg'), 'err', 'Không mở được tệp.'); rd.readAsText(f);
 }
 $('#file').addEventListener('change', e => { readFile(e.target.files[0]); e.target.value = ''; });
+$('#sheetPick').addEventListener('change', e => { if (WB) { loadSheet(+e.target.value); setMsg($('#fileMsg'), 'ok', `Đã nạp mẫu "${WB.SheetNames[+e.target.value]}" từ ${WB_NAME}. Bấm Chạy Dự đoán AI.`); } });
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
@@ -2192,11 +2216,11 @@ function initMol() {
   requestAnimationFrame(molLoop);
 }
 function labGeneList() {
-  if (RES) { const a = topGenes(12).filter(o => o.sym).map(o => o.sym); if (a.length) return a; }
+  const a = rankItems(RES || demoRes()).slice(0, 12).filter(o => o.sym).map(o => o.sym); if (a.length) return a;
   return ['TP53', 'MMP7', 'ERBB2', 'KRAS', 'APOE', 'EGFR'];
 }
 function geneState(sym) {
-  const it = RES && RES.items.find(o => o.sym === sym); if (!it) return null;
+  const R = RES || demoRes(), it = R.items.find(o => o.sym === sym); if (!it) return null;
   return { v: it.v, z: it.dir, ref: it.ref.m, lo: it.ref.lo, hi: it.ref.hi, abn: it.dev > 0 };
 }
 function diseaseName() { if (!RES || RES.state !== 'sick') return ''; return RES.primary === 'ml' ? CLASSES[RES.ml.tumorK].full : RES.pe.disease.P.name; }
@@ -2206,7 +2230,7 @@ async function showProtein(sym) {
   $('#molName').textContent = sym; $('#molSub').textContent = 'Đang tải cấu trúc...'; $('#molState').textContent = '';
   const st = await fetchStructure(sym); if (req !== molReq) return;
   const prep = prepPts(st.pts); mol.pts = prep.pts; mol.res = prep.res; mol.real = st.real; mol.zoom = 1;
-  const gs = geneState(sym), sick = !!(RES && RES.state === 'sick');
+  const gs = geneState(sym), sick = (RES || demoRes()).state === 'sick';
   mol.abn = sick && gs && gs.abn ? 1 : 0; mol.hot = sick && st.real ? (HOTSPOTS[sym] || []) : [];
   mol.spin = sick; $('#spinBtn').setAttribute('aria-pressed', mol.spin); $('#spinBtn').textContent = mol.spin ? 'Dừng xoay' : 'Tự xoay';
   $('#molSub').textContent = st.real ? `${st.pname || ''} · ${st.pts.length} axit amin · ${st.entry}` : 'Hình minh họa, không phải cấu trúc thật';
@@ -2230,10 +2254,10 @@ const LADDER = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1500];
 const AMPLICONS = [148, 192, 236, 281, 327, 376, 431, 489];
 function buildGel() {
   // Giếng 2 (đối chứng) = mức giữa của Panel Khỏe mạnh cho từng gen; giếng 3 = giá trị của mẫu vừa nhập
-  const src = RES ? topGenes(8).map(it => ({ g: it.g, hv: it.ref.m, pv: it.v })) : Object.keys(CANCERS[0].genes).slice(0, 6).map(g => ({ g, hv: CSTAT[0].m[FIDX.get(g)], pv: NaN }));
+  const src = rankItems(RES || demoRes()).slice(0, 8).map(it => ({ g: it.g, hv: it.ref.m, pv: it.v }));
   gel.bands = src.map((o, i) => ({ g: o.g, bp: AMPLICONS[i], h: Math.pow(2, o.hv) - 1, p: o.pv === o.pv ? Math.pow(2, o.pv) - 1 : null, hv: o.hv, pv: o.pv }));
   gel.t0 = performance.now(); gel.anim = 1;
-  $('#gelNote').textContent = (RES ? `Hiện ${gel.bands.length} gen đóng góp nhiều nhất. Giếng 2 là mức giữa của Panel Khỏe mạnh cho từng gen. ` : 'Chưa có mẫu: giếng 3 trống. Chạy dự đoán để thấy vạch của mẫu. ')
+  $('#gelNote').textContent = (RES ? `Hiện ${gel.bands.length} gen đóng góp nhiều nhất. Giếng 2 là mức giữa của Panel Khỏe mạnh cho từng gen. ` : `Chưa nhập mẫu: giếng 3 là mẫu ví dụ ${demoRes().src}. Chạy dự đoán ở tab Dự đoán để thấy vạch của mẫu bạn. `)
     + 'Đây là MÔ PHỎNG: kích thước sản phẩm PCR (bp) là giả định để các vạch không chồng nhau; độ sáng tỉ lệ với lượng mRNA. Rê chuột lên vạch để xem số liệu.';
 }
 function bpY(bp, top, H) { const a = Math.log10(1500), b = Math.log10(90); return top + (a - Math.log10(bp)) / (a - b) * H; }
@@ -2246,7 +2270,7 @@ function drawGel(now) {
   const lanesX = [W * .2, W * .42, W * .64], laneW = Math.min(76, W * .16), top = 58, gh = H - top - 26;
   const prog = gel.anim ? clamp((now - gel.t0) / 1400, 0, 1) : 1, ease = 1 - Math.pow(1 - prog, 3); if (prog >= 1) gel.anim = 0;
   c.fillStyle = '#cbd5e1'; c.font = '600 12px Be Vietnam Pro, sans-serif'; c.textAlign = 'center';
-  ['Thang chuẩn', 'Đối chứng', 'Mẫu vừa nhập'].forEach((t, i) => { c.fillText(t, lanesX[i], 18); c.fillStyle = '#1e293b'; c.fillRect(lanesX[i] - laneW / 2, 26, laneW, 9); c.fillStyle = '#cbd5e1'; c.fillText(String(i + 1), lanesX[i], 50); c.fillStyle = '#cbd5e1'; });
+  ['Thang chuẩn', 'Đối chứng', RES ? 'Mẫu vừa nhập' : 'Mẫu ví dụ'].forEach((t, i) => { c.fillText(t, lanesX[i], 18); c.fillStyle = '#1e293b'; c.fillRect(lanesX[i] - laneW / 2, 26, laneW, 9); c.fillStyle = '#cbd5e1'; c.fillText(String(i + 1), lanesX[i], 50); c.fillStyle = '#cbd5e1'; });
   c.textAlign = 'right'; c.font = '500 10.5px JetBrains Mono, monospace'; c.fillStyle = '#64748b';
   const band = (x, y, w, bright, thick) => {
     if (bright <= 0) return; const a = clamp(bright, .05, 1);
