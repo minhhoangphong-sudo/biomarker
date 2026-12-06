@@ -587,7 +587,7 @@ footer a{color:var(--soft)}
   <!-- Xem thêm: cấu trúc protein -->
   <details class="card sec prot" id="protBox">
     <summary><h2 style="display:inline">Xem thêm: cấu trúc protein 3D (AlphaFold) của gen trong mẫu</h2></summary>
-    <div class="filters" style="margin-top:14px"><label>Protein <select id="labGene"></select></label><button type="button" class="btn" id="spinBtn" aria-pressed="false">Tự xoay</button></div>
+    <div class="filters" style="margin-top:14px"><label>Protein <span id="labGeneN" class="muted"></span> <select id="labGene" aria-describedby="labGeneN"></select></label><button type="button" class="btn" id="spinBtn" aria-pressed="false">Tự xoay</button></div>
     <div class="viewer"><canvas id="mol" aria-label="Cấu trúc 3D của protein, kéo để xoay 360 độ"></canvas>
       <div class="vhud"><span><b id="molName"></b><br><span id="molSub"></span></span><span id="molState" style="text-align:right"></span></div>
       <div class="vhint">Kéo để xoay 360° · Ctrl + cuộn hoặc chụm hai ngón để phóng to</div>
@@ -2216,7 +2216,9 @@ function initMol() {
   requestAnimationFrame(molLoop);
 }
 function labGeneList() {
-  const a = rankItems(RES || demoRes()).slice(0, 12).filter(o => o.sym).map(o => o.sym); if (a.length) return a;
+  // mọi gen có tên chuẩn trong mẫu, xếp theo mức ảnh hưởng (gen ảnh hưởng nhiều nhất ở đầu)
+  const R = RES || demoRes(), a = rankItems(R).filter(o => o.sym).map(o => o.sym), rest = R.items.filter(o => o.sym).map(o => o.sym);
+  if (a.length || rest.length) return [...a, ...rest];
   return ['TP53', 'MMP7', 'ERBB2', 'KRAS', 'APOE', 'EGFR'];
 }
 function geneState(sym) {
@@ -2344,6 +2346,7 @@ function renderLab() {
   // Cấu trúc protein: chỉ tải khi người dùng mở mục "Xem thêm"
   const sel = $('#labGene'), list = [...new Set(labGeneList())], old = sel.value; sel.textContent = '';
   for (const g of list) { const o = el('option', null, sel, g); o.value = g; }
+  $('#labGeneN').textContent = `(${list.length} gen của ${RES ? 'mẫu vừa nhập' : 'mẫu ví dụ'}, xếp theo mức ảnh hưởng)`;
   sel.value = list.includes(old) ? old : list[0];
   if ($('#protBox').open) showProtein(sel.value);
 }
