@@ -258,7 +258,7 @@ footer a{color:var(--soft)}
 .sim .seg-btn+.seg-btn{border-left:1px solid var(--line)}
 .sim .seg-btn.is-on{background:var(--gold);color:var(--gold-ink)}
 .sim .seg-btn:disabled{opacity:.45;cursor:not-allowed}
-.sim .bars{display:flex;flex-direction:column;gap:8px;margin:0}
+.sim .bars{display:flex;flex-direction:column;gap:8px;margin:0;max-height:440px;overflow-y:auto;padding-right:4px}
 .sim .bar{display:grid;grid-template-columns:78px minmax(0,1fr) 36px;gap:10px;align-items:center}
 .sim .bar dt{font:600 12.5px/1 var(--mono);overflow:hidden;text-overflow:ellipsis}
 .sim .bar dd{margin:0;display:contents}
@@ -890,7 +890,7 @@ function drawFlow(T) {
 }
 
 /* ---------- tế bào: chuỗi xoắn DNA với các gen của mẫu ---------- */
-const HN = 64, HR = .62, HY0 = FLOOR + .35, HH = 4.0, HT = 2.6;
+let HN = 64; const HR = .62, HY0 = FLOOR + .35, HH = 4.0, HT = 2.6;
 function drawCell(T) {
   const spin = T * .22; proj(0, .6, 0); const f = fog(PD);
   ctx.beginPath();
@@ -911,7 +911,7 @@ function drawCell(T) {
       for (let q = 0; q < 3; q++) { const r = HR + .25 + ph * 2.5 - q * .1; dot(Math.cos(a) * r, y + Math.sin(ph * 9 + j + q * .6) * .06, Math.sin(a) * r, .1 - q * .02, SP[geneCol(g)], al * (1 - q * .28)); }
     }
     const la = step === 0 ? 1 : .5;
-    if (proj(0, ym, 0)) { const a = la * Math.max(fog(PD), .3); if (a > .22) labels.push({ x: PX + (gi % 2 ? -1 : 1) * (PK * (HR + .45) + 22), y: PY, text: `${g.name} ${vi(valOf(g), 1)}`, kind: 'gene', alpha: a, color: TXT[geneCol(g)] }); }
+    if (gi < 14 && proj(0, ym, 0)) { const a = la * Math.max(fog(PD), .3); if (a > .22) labels.push({ x: PX + (gi % 2 ? -1 : 1) * (PK * (HR + .45) + 22), y: PY, text: `${g.name} ${vi(valOf(g), 1)}`, kind: 'gene', alpha: a, color: TXT[geneCol(g)] }); }
   }
   wlabel(0, HY0 + HH + .4, 0, 'Tế bào · DNA → mRNA', 'title', step === 0 ? 1 : .7, 0, 0, step === 0 ? TXT.signal : TXT.text);
   if (D && D.demo) wlabel(0, HY0 + HH + .05, 0, 'mẫu ví dụ', 'sub', .9);
@@ -970,7 +970,7 @@ function drawNet(T, s, d) {
   for (const g of NET.genes) {
     const col = mode === 'healthy' ? 'ok' : g.col, pulse = g.col !== 'white' && mode === 'sample' ? .5 + .5 * Math.sin(T * 3 + g.p[0] * 5) : 0;
     sdot(g.p[0], g.p[1], g.p[2], .1 + .1 * g.w + .04 * pulse, SP[col + 'S'], 1);
-    slabel(g.p[0], g.p[1], g.p[2], g.name, 'gene', Math.max(d, .7), 0, -14, TXT[col]);
+    if (NET.genes.length <= 24 || g.col !== 'white' || g.w > .15) slabel(g.p[0], g.p[1], g.p[2], g.name, 'gene', Math.max(d, .7), 0, -14, TXT[col]);
   }
   for (const h of NET.hubs) {
     sdot(h.p[0], h.p[1], h.p[2], .34, SP.white, .5); sdot(h.p[0], h.p[1], h.p[2], .19, SP.whiteS, 1);
@@ -1084,7 +1084,7 @@ function paintBars() {
     $('#val' + i).textContent = vi(valOf(g), 1); const mk = $('#mk' + i); mk.hidden = mode === 'healthy'; mk.style.left = Math.round(clamp(g.h / SCALE, 0, 1) * 100) + '%';
   });
   $('#barsNote').textContent = mode === 'sample'
-    ? `${GENES.length} gen đóng góp nhiều nhất trong mẫu, theo log2(TPM + 1). Vạch trắng là mức khỏe mạnh. Đỏ: cao hơn ngưỡng, xanh: thấp hơn ngưỡng, trắng: trong ngưỡng.`
+    ? `Toàn bộ ${GENES.length} gen của mẫu, sắp theo mức đóng góp, theo log2(TPM + 1). Vạch trắng là mức khỏe mạnh. Đỏ: cao hơn ngưỡng, xanh: thấp hơn ngưỡng, trắng: trong ngưỡng.`
     : `Cùng các gen đó ở mức khỏe mạnh (Panel Khỏe mạnh). Bấm "${D && D.demo ? 'Mẫu ví dụ' : 'Mẫu vừa nhập'}" để so sánh.`;
 }
 function syncT() { const r = $('#simT'); if (r && !scrub) r.value = Math.min(120, Math.round(simT)); paintSurvRead(); }
@@ -1180,6 +1180,7 @@ return {
     SCALE = Math.max(10, ...D.genes.flatMap(g => [g.h, g.s])) * 1.05;
     GENES.length = 0; MH.length = 0;
     const n = Math.max(1, D.genes.length), span = .9 / n;
+    HN = Math.max(64, Math.ceil(n * 5 / 2) * 2);
     D.genes.forEach((g, i) => { const o = Object.assign({}, g); o.t1 = .95 - i * span; o.t0 = o.t1 - span * .72; o.rate = .04; GENES.push(o); });
     for (let i = 0; i < GENES.length * MR; i++) MH.push({ a: R(), b: R(), c: R() });
     NET = { genes: D.net.genes.map(g => Object.assign({}, g)), hubs: D.net.hubs.map(h => Object.assign({}, h)), links: [] };
@@ -2100,7 +2101,7 @@ function fillOnline(cell, sym, db) {
 }
 function pathwayGenes() {
   const v = $('#pwCancer').value;
-  if (v === 'sample') return RES ? topGenes(8).filter(o => o.sym).map(o => ({ g: o.sym, dir: o.dir, sample: true })) : [];
+  if (v === 'sample') return RES ? rankItems(RES).filter(o => o.sym).map(o => ({ g: o.sym, dir: o.dir, sample: true })) : [];
   const c = CANCERS.find(c => c.k === v); return Object.keys(c.genes).map(g => ({ g, dir: c.genes[g][1] - c.genes[g][0] }));
 }
 function renderPathway() {
@@ -2330,10 +2331,12 @@ const LADDER = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1500];
 const AMPLICONS = [148, 192, 236, 281, 327, 376, 431, 489];
 function buildGel() {
   // Giếng 2 (đối chứng) = mức giữa của Panel Khỏe mạnh cho từng gen; giếng 3 = giá trị của mẫu vừa nhập
-  const src = rankItems(RES || demoRes()).slice(0, 8).map(it => ({ g: it.g, hv: it.ref.m, pv: it.v }));
-  gel.bands = src.map((o, i) => ({ g: o.g, bp: AMPLICONS[i], h: Math.pow(2, o.hv) - 1, p: o.pv === o.pv ? Math.pow(2, o.pv) - 1 : null, hv: o.hv, pv: o.pv }));
+  const src = rankItems(RES || demoRes()).map(it => ({ g: it.g, hv: it.ref.m, pv: it.v }));
+  const nb = src.length, ampl = i => nb <= AMPLICONS.length ? AMPLICONS[i] : Math.round(120 * Math.pow(1300 / 120, i / Math.max(1, nb - 1)));
+  gel.bands = src.map((o, i) => ({ g: o.g, bp: ampl(i), h: Math.pow(2, o.hv) - 1, p: o.pv === o.pv ? Math.pow(2, o.pv) - 1 : null, hv: o.hv, pv: o.pv }));
   gel.t0 = performance.now(); gel.anim = 1;
-  $('#gelNote').textContent = (RES ? `Hiện ${gel.bands.length} gen đóng góp nhiều nhất. Giếng 2 là mức giữa của Panel Khỏe mạnh cho từng gen. ` : `Chưa nhập mẫu: giếng 3 là mẫu ví dụ ${demoRes().src}. Chạy dự đoán ở tab Dự đoán để thấy vạch của mẫu bạn. `)
+  if (gel.cv) gel.cv.style.height = nb > 12 ? Math.max(460, nb * 19 + 110) + 'px' : '';
+  $('#gelNote').textContent = (RES ? `Hiện toàn bộ ${gel.bands.length} gen của mẫu, sắp theo mức đóng góp. Giếng 2 là mức giữa của Panel Khỏe mạnh cho từng gen. ` : `Chưa nhập mẫu: giếng 3 là mẫu ví dụ ${demoRes().src}. Chạy dự đoán ở tab Dự đoán để thấy vạch của mẫu bạn. `)
     + 'Đây là MÔ PHỎNG: kích thước sản phẩm PCR (bp) là giả định để các vạch không chồng nhau; độ sáng tỉ lệ với lượng mRNA. Rê chuột lên vạch để xem số liệu.';
 }
 function bpY(bp, top, H) { const a = Math.log10(1500), b = Math.log10(90); return top + (a - Math.log10(bp)) / (a - b) * H; }
@@ -2385,11 +2388,11 @@ function verdictOf(R) {
 function simPayload(R, demo) {
   const ranked = rankItems(R), maxPhi = Math.max(1e-9, ...ranked.map(it => Math.abs(it.phi || 0)));
   const colOf = it => it.dev === 0 ? 'white' : it.dir > 0 ? 'up' : 'down';
-  const genes = ranked.slice(0, 8).map(it => ({ name: it.g, col: colOf(it), h: it.ref.m, s: it.v }));
+  const genes = ranked.map(it => ({ name: it.g, col: colOf(it), h: it.ref.m, s: it.v }));
   // Mạng con đường: gen của mẫu và các "nút" chú giải
   // ưu tiên gen thuộc bộ gen của loại ung thư được dự đoán và gen lệch ngưỡng
   const cn = R.ml ? CANCERS.find(x => x.organ === R.ml.organ) : null, key = it => (cn && cn.genes[it.g] ? 2 : 0) + (it.dev > 0 ? 1 : 0);
-  const ng = ranked.slice(0, 16).map((it, i) => ({ it, i })).sort((p, q) => key(q.it) - key(p.it) || p.i - q.i).slice(0, 12).map(o => o.it);
+  const ng = ranked.map((it, i) => ({ it, i })).sort((p, q) => key(q.it) - key(p.it) || p.i - q.i).map(o => o.it);
   const names = ng.map(it => it.g), hubs = [], useful = new Set(ng.filter(it => it.dev > 0 || (cn && cn.genes[it.g])).map(it => it.g));
   if (R.ml) {
     const c = cn, up = names.filter(g => c.genes[g] && c.genes[g][1] > c.genes[g][0]), dn = names.filter(g => c.genes[g] && c.genes[g][1] < c.genes[g][0]);
@@ -2400,7 +2403,7 @@ function simPayload(R, demo) {
   }
   { const hk = new Map(); for (const g of names) if (useful.has(g)) for (const t of termsOf(g).KEGG) { const e = hk.get(t.id) || { name: termLabel(t), src: t.db, genes: [] }; e.genes.push(g); hk.set(t.id, e); } hubs.push(...hk.values()); }
   for (const m of R.pe.list.slice(0, 4)) { const gs = m.its.map(it => it.g).filter(g => names.includes(g)); if (gs.length) hubs.push({ name: m.P.name, src: m.P.src, genes: gs }); }
-  const seen = new Set(), H = hubs.filter(h => { const k = h.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.genes.length - a.genes.length).slice(0, 7);
+  const seen = new Set(), H = hubs.filter(h => { const k = h.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.genes.length - a.genes.length).slice(0, Math.min(12, 6 + Math.ceil(names.length / 6)));
   const net = { genes: ng.map(it => ({ name: it.g, col: colOf(it), w: Math.abs(it.phi || 0) / maxPhi })), hubs: H };
   const P = survivalFor(R);
   return { src: R.src, demo, state: isNovel(R) ? 'novel' : R.state, verdict: verdictOf(R), genes, net, surv: { user: P.user, healthy: P.healthy, hr: P.hr, method: P.method } };
