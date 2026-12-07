@@ -795,6 +795,7 @@ const GENES = [], MR = 26, MH = [];
 const PERM = Array.from({ length: 100 }, (_, i) => (i + .5) / 100).sort(() => R() - .5);   // ngưỡng sống của 100 người, xếp ngẫu nhiên lên lưới
 let NET = { genes: [], hubs: [], links: [] };
 const geneCol = g => mode === 'healthy' ? 'ok' : g.col;
+const onHelix = g => mode === 'healthy' || g.col !== 'white';
 const valOf = g => mode === 'healthy' ? g.h : g.s;
 const rateOf = g => clamp(valOf(g) / SCALE, .04, 1);
 const DUST = []; for (let i = 0; i < 110; i++) { const a = R() * TAU, r = 8 + R() * 7; DUST.push({ x: Math.cos(a) * r, y: -3 + R() * 10, z: Math.sin(a) * r, s: .05 + R() * .07, a: .25 + R() * .45 }); }
@@ -899,11 +900,13 @@ function drawCell(T) {
   for (let i = 0; i <= HN; i++) {
     const u = i / HN, y = HY0 + u * HH, a = u * HT * TAU + spin, x = Math.cos(a) * HR, z = Math.sin(a) * HR;
     let sp = SP.slate, sz = .13, al = .8;
-    for (const g of GENES) if (u >= g.t0 && u <= g.t1) { sp = SP[geneCol(g)]; sz = .2; al = 1; }
+    for (const g of GENES) if (onHelix(g) && u >= g.t0 && u <= g.t1) { sp = SP[geneCol(g)]; sz = .2; al = 1; }
     dot(x, y, z, sz, sp, al); dot(-x, y, -z, sz, sp, al);
   }
+  let nl = 0;
   for (let gi = 0; gi < GENES.length; gi++) {
-    const g = GENES[gi], rate = g.rate, ym = HY0 + (g.t0 + g.t1) / 2 * HH, hh = (g.t1 - g.t0) * HH;
+    const g = GENES[gi]; if (!onHelix(g)) continue;
+    const rate = g.rate, ym = HY0 + (g.t0 + g.t1) / 2 * HH, hh = (g.t1 - g.t0) * HH; nl++;
     for (let j = 0; j < MR; j++) {
       const vis = clamp((rate - (j + .5) / MR) * MR + .5, 0, 1); if (vis <= 0) continue;
       const h = MH[gi * MR + j], ph = (T * .14 + h.a) % 1, a = h.b * TAU + ph * .9 + T * .05;
@@ -911,7 +914,7 @@ function drawCell(T) {
       for (let q = 0; q < 3; q++) { const r = HR + .25 + ph * 2.5 - q * .1; dot(Math.cos(a) * r, y + Math.sin(ph * 9 + j + q * .6) * .06, Math.sin(a) * r, .1 - q * .02, SP[geneCol(g)], al * (1 - q * .28)); }
     }
     const la = step === 0 ? 1 : .5;
-    if (gi < 14 && proj(0, ym, 0)) { const a = la * Math.max(fog(PD), .3); if (a > .22) labels.push({ x: PX + (gi % 2 ? -1 : 1) * (PK * (HR + .45) + 22), y: PY, text: `${g.name} ${vi(valOf(g), 1)}`, kind: 'gene', alpha: a, color: TXT[geneCol(g)] }); }
+    if (nl <= 14 && proj(0, ym, 0)) { const a = la * Math.max(fog(PD), .3); if (a > .22) labels.push({ x: PX + (nl % 2 ? 1 : -1) * (PK * (HR + .45) + 22), y: PY, text: `${g.name} ${vi(valOf(g), 1)}`, kind: 'gene', alpha: a, color: TXT[geneCol(g)] }); }
   }
   wlabel(0, HY0 + HH + .4, 0, 'Tế bào · DNA → mRNA', 'title', step === 0 ? 1 : .7, 0, 0, step === 0 ? TXT.signal : TXT.text);
   if (D && D.demo) wlabel(0, HY0 + HH + .05, 0, 'mẫu ví dụ', 'sub', .9);
