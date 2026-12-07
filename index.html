@@ -130,6 +130,26 @@ textarea:focus{border-color:var(--sky);outline:none;box-shadow:0 0 0 3px rgba(56
 .ok .v-prob b{color:#4ade80}.bad .v-prob b{color:#f87171}.unk .v-prob b{color:var(--soft)}.novel .v-prob b{color:#facc15}
 .v-prob span{font-size:13px;color:var(--muted)}
 .v-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.wq-head{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+.wq-src{margin:0;color:var(--muted);font-size:13px}.wq-verdict{margin:2px 0 0;font-weight:700;font-size:17px}
+.wq-sum{display:flex;gap:10px;flex-wrap:wrap}
+.wq-sum .tier{border-radius:12px;padding:8px 14px;min-width:120px;border:1px solid var(--line2);background:var(--card2)}
+.wq-sum .tier b{display:block;font:700 22px/1.2 var(--mono)}.wq-sum .tier span{font-size:12.5px;color:var(--soft)}
+.tier.t1{border-color:rgba(239,68,68,.55)}.tier.t1 b{color:#f87171}.tier.t2{border-color:rgba(234,179,8,.55)}.tier.t2 b{color:var(--gold)}.tier.t3 b{color:var(--muted)}
+table.wq{min-width:1000px}table.wq td{vertical-align:top}
+table.wq tr.grp td{background:var(--card2);font-weight:700;font-size:13.5px;padding:9px 12px;border-top:1px solid var(--line2)}
+tr.grp.t1 td{color:#f87171}tr.grp.t2 td{color:var(--gold)}tr.grp.t3 td{color:var(--soft)}
+.wq .gname{font:600 14px var(--mono)}.wq .dir{font-size:12.5px}.wq .dir.up{color:var(--up)}.wq .dir.down{color:var(--down)}.wq .dir.in{color:var(--muted)}
+.wq-bar{display:flex;align-items:center;gap:8px;min-width:110px}.wq-bar i{flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden;position:relative}
+.wq-bar i s{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--sky)}.wq-bar em{font:500 12px var(--mono);font-style:normal;color:var(--soft);width:32px;text-align:right}
+.wq .score{font:700 15px var(--mono)}.wq .act{font-size:13px;color:var(--soft);min-width:260px;line-height:1.5}.wq .act b{color:var(--text);font-weight:600}
+.wq-formula{background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14.5px}
+.wq-def{margin:12px 0 0;padding-left:20px;color:var(--soft);font-size:14px}.wq-def li{margin:6px 0}
+.wq-refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.wq-ref{border:1px solid var(--line2);border-radius:12px;padding:10px 14px;background:var(--card2)}.wq-ref b{font:600 14px var(--mono)}.wq-ref p{margin:4px 0 0;font-size:13px;color:var(--soft)}
+.wq-ref.ok{border-color:rgba(34,197,94,.45)}.wq-ref.warn{border-color:rgba(245,158,11,.55)}
+.mast h1 .en{display:block;font-size:.5em;font-weight:500;color:var(--muted);margin-top:4px}
+table.wq td:nth-child(2),table.wq td:nth-child(3){white-space:nowrap}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--soft);background:rgba(15,23,42,.4)}
 .chip.warn{border-color:rgba(245,158,11,.6);color:#fcd34d}
 .chip.g{font-family:var(--mono);font-size:12px}
@@ -343,6 +363,7 @@ footer a{color:var(--soft)}
       <a href="#song-con" data-view="survival">Tiên lượng sống</a>
       <a href="#con-duong" data-view="pathway">Con đường sinh học</a>
       <a href="#mo-phong" data-view="lab">Mô phỏng 3D &amp; Điện di</a>
+      <a href="#kiem-chung" data-view="wetlab">Kiểm chứng ướt</a>
     </nav>
   </div>
 </header>
@@ -600,6 +621,39 @@ footer a{color:var(--soft)}
     <p class="note" id="molNote"></p>
   </details>
 </section>
+
+<!-- ============================ TAB 6: BẢN ĐỒ ƯU TIÊN KIỂM CHỨNG ƯỚT ============================ -->
+<section class="pg" id="v-wetlab" hidden>
+  <header class="mast">
+    <p class="eyebrow">Từ máy tính đến phòng thí nghiệm</p>
+    <h1>Bản đồ ưu tiên kiểm chứng ướt <span class="en">(Wet-Lab Validation Priority Queue)</span></h1>
+    <p class="lede">Sau khi phân tích trên máy tính (in-silico), phòng thí nghiệm thường không đủ nguồn lực để làm RT-qPCR hoặc Western blot cho tất cả các gen cùng lúc. Hệ thống xếp hạng các gen trong mẫu dựa trên sự kết hợp giữa độ lệch ngưỡng, mức đóng góp tín hiệu và độ ổn định, rồi gợi ý thứ tự ưu tiên kiểm chứng thực nghiệm. Đây là cầu nối trực tiếp giữa kết quả tính toán trên web và kế hoạch thao tác thật trong phòng thí nghiệm tiền lâm sàng.</p>
+  </header>
+  <div class="card">
+    <div class="wq-head"><div><p class="wq-src" id="wqSrc"></p><p class="wq-verdict" id="wqVerdict"></p></div><div class="wq-sum" id="wqSum"></div></div>
+  </div>
+  <div class="card sec">
+    <div class="sec-h"><h2>Hàng đợi kiểm chứng</h2><p>Gen được sắp theo điểm ưu tiên, từ cao xuống thấp. Ba thanh nhỏ là ba thành phần của điểm.</p></div>
+    <div class="tscroll"><table class="wq"><thead><tr><th>#</th><th>Gen</th><th>Giá trị / ngưỡng khỏe mạnh</th><th>Độ lệch ngưỡng</th><th>Đóng góp tín hiệu</th><th>Độ ổn định</th><th>Điểm</th><th>Gợi ý thực nghiệm</th></tr></thead><tbody id="wqBody"></tbody></table></div>
+  </div>
+  <div class="card sec">
+    <div class="sec-h"><h2>Gen nội chuẩn đề xuất cho RT-qPCR</h2><p>Gen nội chuẩn (reference gene) dùng để chuẩn hóa kết quả RT-qPCR theo phương pháp ΔΔCt. Theo hướng dẫn MIQE, nên dùng ít nhất 2 gen nội chuẩn và kiểm tra độ ổn định của chúng trên chính loại mô đang đo (ví dụ bằng geNorm hoặc NormFinder).</p></div>
+    <div id="wqRef"></div>
+  </div>
+  <div class="card sec">
+    <div class="sec-h"><h2>Cách tính điểm ưu tiên</h2></div>
+    <div class="wq-formula"><b>Điểm ưu tiên = 0,4 × Độ lệch ngưỡng + 0,4 × Đóng góp tín hiệu + 0,2 × Độ ổn định</b> (mỗi thành phần từ 0 đến 1)</div>
+    <ul class="wq-def">
+      <li><b>Độ lệch ngưỡng:</b> khoảng cách từ giá trị đo đến ngưỡng khỏe mạnh của gen, tính theo log2(TPM + 1); lệch từ 2 đơn vị (khoảng 4 lần) trở lên được tính là 1.</li>
+      <li><b>Đóng góp tín hiệu:</b> mức đóng góp của gen vào kết luận của bộ máy chính (giá trị SHAP của mô hình học máy, hoặc phần đóng góp vào nhóm bệnh khớp nhất), chia cho mức đóng góp lớn nhất trong mẫu.</li>
+      <li><b>Độ ổn định:</b> trung bình của hai phần. (1) Độ tin cậy của nguồn ngưỡng: gen của mô hình có ngưỡng từ dữ liệu TCGA thật = 1; gen thuộc nhóm bệnh khớp = 0,8; gen khác trong ngân hàng gen = 0,6; gen chỉ nhận diện được tên = 0,3. (2) Biên an toàn trước sai số kỹ thuật: giá trị vượt ngưỡng từ 1 đơn vị log2 (khoảng 2 lần, mức dao động kỹ thuật thường gặp) trở lên = 1, càng sát ngưỡng càng thấp.</li>
+      <li><b>Chia nhóm:</b> điểm ≥ 0,70 là <b>Ưu tiên 1</b> (nên đo RT-qPCR trước); 0,45–0,70 là <b>Ưu tiên 2</b> (kiểm chứng bổ sung); dưới 0,45 là <b>Nhóm ổn định/nền</b>. Ngưỡng 0,70 buộc một gen phải vừa lệch rõ vừa đóng góp vào kết luận mới vào Ưu tiên 1; gen lệch mạnh nhưng ít đóng góp sẽ ở Ưu tiên 2. Gen nội chuẩn (GAPDH, ACTB…) không xếp hàng mà được dùng để chuẩn hóa.</li>
+      <li><b>ΔΔCt kỳ vọng</b> ước lượng từ chênh lệch log2 giữa giá trị đo và mức giữa của mô khỏe mạnh (mỗi đơn vị log2 ≈ 1 chu kỳ qPCR). Đây là ước lượng thô để lên kế hoạch, không phải kết quả đo.</li>
+    </ul>
+    <p class="note">Bản đồ này chỉ gợi ý thứ tự ưu tiên dựa trên kết quả tính toán; thiết kế thí nghiệm (số lặp sinh học, đối chứng, mồi) cần được người hướng dẫn và phòng thí nghiệm quyết định.</p>
+  </div>
+</section>
+
 </main>
 
 <footer>
@@ -2433,9 +2487,79 @@ function renderLab() {
 $('#protBox').addEventListener('toggle', () => { if ($('#protBox').open) showProtein($('#labGene').value); });
 
 /* ==========================================================================
+   L2. BẢN ĐỒ ƯU TIÊN KIỂM CHỨNG ƯỚT (Wet-Lab Validation Priority Queue)
+   Điểm = 0,4 × độ lệch ngưỡng + 0,4 × đóng góp tín hiệu + 0,2 × độ ổn định
+   ========================================================================== */
+const WQ_W = { dev: .4, sig: .4, stab: .2 }, WQ_T1 = .7, WQ_T2 = .45;
+const WQ_TIERS = [
+  { k: 't1', name: 'Ưu tiên 1 – Nên đo RT-qPCR trước', short: 'Ưu tiên 1' },
+  { k: 't2', name: 'Ưu tiên 2 – Kiểm chứng bổ sung', short: 'Ưu tiên 2' },
+  { k: 't3', name: 'Nhóm ổn định/nền', short: 'Ổn định/nền' }];
+const REF_ORDER = ['GAPDH', 'ACTB', 'B2M', 'HPRT1', 'TBP', 'PPIA', 'YWHAZ', 'RPLP0', 'PGK1', 'HMBS', 'SDHA', 'GUSB', 'TFRC', 'UBC'];
+function wetQueue(R) {
+  readSafe();
+  const its = R.items.filter(it => !it.hk), maxPhi = Math.max(1e-9, ...its.map(it => Math.abs(it.phi || 0)));
+  const m = R.pe.disease || R.pe.cands[0] || null, inMatch = new Set(m ? m.its.map(it => it.g) : []), bank = new Set(BANK_GENES);
+  const rows = its.map(it => {
+    const dist = it.dev * 2;   // khoảng cách vượt ngưỡng theo log2 (devOf chia cho 2 và chặn ở 1)
+    const src = it.inModel ? 1 : inMatch.has(it.g) ? .8 : it.sym && bank.has(it.sym) ? .6 : it.sym ? .3 : 0;
+    const c = { dev: it.dev, sig: Math.abs(it.phi || 0) / maxPhi, stab: (src + Math.min(1, dist)) / 2 };
+    const score = WQ_W.dev * c.dev + WQ_W.sig * c.sig + WQ_W.stab * c.stab;
+    return { it, c, score, tier: score >= WQ_T1 ? 0 : score >= WQ_T2 ? 1 : 2, diff: it.v - it.ref.m };
+  }).sort((a, b) => b.score - a.score || b.it.dev - a.it.dev);
+  return { rows, hk: R.items.filter(it => it.hk) };
+}
+function wqAction(r) {
+  const it = r.it, fold = Math.pow(2, Math.abs(r.diff));
+  const expect = it.dev > 0 ? ` Kỳ vọng ${r.diff > 0 ? 'tăng' : 'giảm'} khoảng ${vi(fold, 1)} lần so với mô khỏe mạnh (ΔΔCt ≈ ${r.diff > 0 ? '−' : '+'}${vi(Math.abs(r.diff), 1)} chu kỳ).` : '';
+  if (!it.sym) return 'Chưa nhận diện được tên gen chuẩn HGNC; kiểm tra lại tên trước khi thiết kế mồi.';
+  if (r.tier === 0) return `<b>RT-qPCR trước</b> (≥ 3 lặp sinh học × 3 lặp kỹ thuật). Nếu xác nhận, kiểm chứng ở mức protein bằng <b>Western blot</b> hoặc <b>IHC</b>.${expect}`;
+  if (r.tier === 1) return `<b>RT-qPCR bổ sung</b> ở đợt sau, có thể gộp chung plate với nhóm Ưu tiên 1.${expect}`;
+  return it.dev > 0 ? `Lệch nhẹ, tín hiệu yếu; chưa cần đo riêng.${expect}` : 'Nằm trong ngưỡng khỏe mạnh; chưa cần đo riêng, có thể giữ làm đối chứng nền.';
+}
+function renderWetLab() {
+  const R = RES || demoRes(), Q = wetQueue(R);
+  $('#wqSrc').textContent = `${RES ? 'Mẫu vừa nhập' : 'Mẫu ví dụ'} · ${R.src || ''} · ${R.items.length} gen`;
+  const vd = $('#wqVerdict'); vd.textContent = verdictOf(R);
+  vd.style.color = R.state === 'sick' ? '#f87171' : R.state === 'healthy' ? 'var(--good)' : 'var(--gold)';
+  const sum = $('#wqSum'); sum.textContent = '';
+  WQ_TIERS.forEach((t, k) => { const d = el('div', 'tier ' + t.k, sum); el('b', null, d, String(Q.rows.filter(r => r.tier === k).length)); el('span', null, d, t.short); });
+  const body = $('#wqBody'); body.textContent = '';
+  const bar = (td, v) => { const w = el('div', 'wq-bar', td), i = el('i', null, w); el('s', null, i).style.width = (v * 100).toFixed(0) + '%'; el('em', null, w, vi(v, 2)); };
+  let rank = 0;
+  WQ_TIERS.forEach((t, k) => {
+    const rs = Q.rows.filter(r => r.tier === k); if (!rs.length) return;
+    el('td', null, el('tr', 'grp ' + t.k, body), `${t.name} · ${rs.length} gen`).colSpan = 8;
+    for (const r of rs) {
+      const it = r.it, tr = el('tr', null, body);
+      el('td', null, tr, String(++rank));
+      const tg = el('td', null, tr); el('div', 'gname', tg, it.g);
+      el('div', 'dir ' + (it.dev === 0 ? 'in' : it.dir > 0 ? 'up' : 'down'), tg, it.dev === 0 ? 'trong ngưỡng' : it.dir > 0 ? '▲ cao hơn ngưỡng' : '▼ thấp hơn ngưỡng');
+      el('td', 'num', tr, `${vi(it.v, 1)} / ${vi(it.ref.lo, 1)}–${vi(it.ref.hi, 1)}`);
+      bar(el('td', null, tr), r.c.dev); bar(el('td', null, tr), r.c.sig); bar(el('td', null, tr), r.c.stab);
+      el('td', 'score', tr, vi(r.score, 2));
+      el('td', 'act', tr).innerHTML = wqAction(r);
+    }
+  });
+  if (!Q.rows.length) el('td', 'muted', el('tr', null, body), 'Mẫu chỉ có gen nội chuẩn, chưa có gen nào để xếp hàng kiểm chứng.').colSpan = 8;
+  // Gen nội chuẩn: dùng gen có sẵn trong mẫu nếu ổn định, bổ sung cho đủ 3 gen
+  const ref = $('#wqRef'); ref.textContent = '';
+  const grid = el('div', 'wq-refs', ref), okHk = Q.hk.filter(it => it.v >= SAFE.lo && it.v <= SAFE.hi), have = new Set(Q.hk.map(it => it.g));
+  for (const it of Q.hk) {
+    const ok = okHk.includes(it), d = el('div', 'wq-ref ' + (ok ? 'ok' : 'warn'), grid);
+    el('b', null, d, it.g);
+    el('p', null, d, `Có trong mẫu: ${vi(it.v, 1)} · ` + (ok ? 'mức biểu hiện ổn định, dùng được làm nội chuẩn.' : `nằm ngoài khoảng ${vi(SAFE.lo, 1)}–${vi(SAFE.hi, 1)}, nên kiểm tra lại trước khi dùng.`));
+  }
+  for (const g of REF_ORDER.filter(g => !have.has(g)).slice(0, Math.max(0, 3 - okHk.length))) {
+    const d = el('div', 'wq-ref', grid); el('b', null, d, g); el('p', null, d, 'Đề xuất bổ sung: gen nội chuẩn thường dùng; cần kiểm tra độ ổn định trên mô đang đo.');
+  }
+  el('p', 'note', ref, Q.hk.length ? `Mẫu có ${Q.hk.length} gen nội chuẩn (${okHk.length} gen ổn định); đề xuất dùng tổng cộng ít nhất 3 gen để chuẩn hóa.` : 'Mẫu chưa có gen nội chuẩn nào; đề xuất 3 gen thường dùng ở trên.');
+}
+
+/* ==========================================================================
    M. ĐIỀU HƯỚNG GIỮA CÁC TAB (không tải lại trang)
    ========================================================================== */
-const ROUTES = { 'du-doan': 'predict', 'song-con': 'survival', 'con-duong': 'pathway', 'mo-phong': 'lab' };
+const ROUTES = { 'du-doan': 'predict', 'song-con': 'survival', 'con-duong': 'pathway', 'mo-phong': 'lab', 'kiem-chung': 'wetlab' };
 let curView = 'predict';
 function showView(name) {
   curView = name;
@@ -2445,6 +2569,7 @@ function showView(name) {
   if (name === 'survival') renderPS();
   if (name === 'pathway') { renderPathway(); if (pendingQuery) { $('#bankQ').value = pendingQuery; bankSearch(pendingQuery); pendingQuery = null; } }
   if (name === 'lab') renderLab();
+  if (name === 'wetlab') renderWetLab();
 }
 function route() { const v = ROUTES[location.hash.slice(1)] || 'predict'; showView(v); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', route);
