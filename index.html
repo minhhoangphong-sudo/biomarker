@@ -650,7 +650,7 @@ footer a{color:var(--soft)}
       <li><b>Độ lệch ngưỡng:</b> khoảng cách từ giá trị đo đến ngưỡng khỏe mạnh của gen, tính theo log2(TPM + 1); lệch từ 2 đơn vị (khoảng 4 lần) trở lên được tính là 1.</li>
       <li><b>Đóng góp tín hiệu:</b> mức đóng góp của gen vào kết luận của bộ máy chính (giá trị SHAP của mô hình học máy, hoặc phần đóng góp vào nhóm bệnh khớp nhất), chia cho mức đóng góp lớn nhất trong mẫu.</li>
       <li><b>Độ ổn định:</b> trung bình của hai phần. (1) Độ tin cậy của nguồn ngưỡng: gen của mô hình có ngưỡng từ dữ liệu TCGA thật = 1; gen thuộc nhóm bệnh khớp = 0,8; gen khác trong ngân hàng gen = 0,6; gen chỉ nhận diện được tên = 0,3. (2) Biên an toàn trước sai số kỹ thuật: giá trị vượt ngưỡng từ 1 đơn vị log2 (khoảng 2 lần, mức dao động kỹ thuật thường gặp) trở lên = 1, càng sát ngưỡng càng thấp.</li>
-      <li><b>Chia nhóm:</b> điểm ≥ 0,70 là <b>Ưu tiên 1</b> (nên đo RT-qPCR trước); 0,45–0,70 là <b>Ưu tiên 2</b> (kiểm chứng bổ sung); dưới 0,45 là <b>Nhóm ổn định/nền</b>. Ngưỡng 0,70 buộc một gen phải vừa lệch rõ vừa đóng góp vào kết luận mới vào Ưu tiên 1; gen lệch mạnh nhưng ít đóng góp sẽ ở Ưu tiên 2. Gen nội chuẩn (GAPDH, ACTB…) không xếp hàng mà được dùng để chuẩn hóa.</li>
+      <li><b>Chia nhóm:</b> điểm ≥ 0,70 là <b>Ưu tiên 1</b> (nên đo RT-qPCR trước); 0,45–0,70 là <b>Ưu tiên 2</b> (kiểm chứng bổ sung); dưới 0,45 là <b>Nhóm ổn định/nền</b>. Gen nằm trong ngưỡng khỏe mạnh luôn ở Nhóm ổn định/nền, dù có đóng góp vào kết luận (ví dụ gen giúp mô hình nhận ra mô lành). Ngưỡng 0,70 buộc một gen phải vừa lệch rõ vừa đóng góp vào kết luận mới vào Ưu tiên 1; gen lệch mạnh nhưng ít đóng góp sẽ ở Ưu tiên 2. Gen nội chuẩn (GAPDH, ACTB…) không xếp hàng mà được dùng để chuẩn hóa.</li>
       <li><b>ΔΔCt kỳ vọng</b> ước lượng từ chênh lệch log2 giữa giá trị đo và mức giữa của mô khỏe mạnh (mỗi đơn vị log2 ≈ 1 chu kỳ qPCR). Đây là ước lượng thô để lên kế hoạch, không phải kết quả đo.</li>
     </ul>
     <p class="note">Bản đồ này chỉ gợi ý thứ tự ưu tiên dựa trên kết quả tính toán; thiết kế thí nghiệm (số lặp sinh học, đối chứng, mồi) cần được người hướng dẫn và phòng thí nghiệm quyết định.</p>
@@ -2508,7 +2508,8 @@ function wetQueue(R) {
     const src = it.inModel ? 1 : inMatch.has(it.g) ? .8 : it.sym && bank.has(it.sym) ? .6 : it.sym ? .3 : 0;
     const c = { dev: it.dev, sig: Math.abs(it.phi || 0) / maxPhi, stab: (src + Math.min(1, dist)) / 2 };
     const score = WQ_W.dev * c.dev + WQ_W.sig * c.sig + WQ_W.stab * c.stab;
-    return { it, c, score, tier: score >= WQ_T1 ? 0 : score >= WQ_T2 ? 1 : 2, diff: it.v - it.ref.m };
+    return { it, c, score, tier: it.dev === 0 ? 2 : score >= WQ_T1 ? 0 : score >= WQ_T2 ? 1 : 2,   // gen trong ngưỡng luôn ở nhóm nền
+    diff: it.v - it.ref.m };
   }).sort((a, b) => b.score - a.score || b.it.dev - a.it.dev);
   return { rows, hk: R.items.filter(it => it.hk) };
 }
