@@ -176,6 +176,7 @@ td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabu
 tbody tr:hover{background:rgba(56,189,248,.04)}
 .gsym{font:600 13.5px var(--mono);color:var(--text)}
 .gfull{display:block;font-size:12px;color:var(--muted);max-width:28ch;line-height:1.4}
+#pwBody td:nth-child(2){white-space:nowrap}
 .dir-up{color:#fca5a5}.dir-down{color:#93c5fd}.dir-n{color:var(--muted)}
 .pill{display:inline-block;font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);white-space:nowrap}
 .pill.m{border-color:rgba(56,189,248,.5);color:var(--sky)}
@@ -193,6 +194,7 @@ tbody tr:hover{background:rgba(56,189,248,.04)}
    ========================================================================== */
 .filters{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
 .filters label{font-size:13.5px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.filters label{max-width:100%;min-width:0}.filters select{min-width:0;max-width:100%;flex:1 1 auto;text-overflow:ellipsis}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
 .tiles div{background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
 .tiles dt{font-size:12.5px;color:var(--muted)}
@@ -501,7 +503,7 @@ footer a{color:var(--soft)}
   <header class="mast">
     <p class="eyebrow">Cơ chế phân tử và ngân hàng gen</p>
     <h1>Con đường sinh học và tra cứu gen–bệnh</h1>
-    <p class="lede">Tra cứu một gen hay một bệnh bất kỳ trong ngân hàng gen, rồi xem các gen chủ chốt của từng loại ung thư thuộc con đường KEGG và quá trình Gene Ontology nào.</p>
+    <p class="lede">Tra cứu một gen hay một bệnh bất kỳ trong ngân hàng gen, rồi xem các gen chủ chốt của từng nhóm bệnh (ung thư, tim mạch, thần kinh, chuyển hóa, bệnh di truyền…) thuộc con đường KEGG và quá trình Gene Ontology nào.</p>
   </header>
   <div class="card">
     <div class="sec-h"><h2>Tra cứu ngân hàng gen đa bệnh lý</h2><p id="bankDesc"></p></div>
@@ -512,9 +514,9 @@ footer a{color:var(--soft)}
     <div class="hits" id="bankHits"></div>
   </div>
   <div class="card sec">
-    <div class="sec-h"><h2>Gen chủ chốt của từng loại ung thư</h2><p>Các gen sai khác mạnh nhất giữa mô ung thư và mô bình thường, chọn bằng phân tích sai khác trên dữ liệu TCGA thật (40 mô lành, 40 mô ung thư mỗi loại). Riêng ung thư đại trực tràng có thêm 6 gen gốc của đề tài.</p></div>
-    <div class="filters"><label>Loại ung thư <select id="pwCancer"></select></label></div>
-    <div class="tscroll"><table><thead><tr><th>Gen</th><th>Ở mô ung thư</th><th>Con đường KEGG / Reactome</th><th>Quá trình sinh học (GO)</th></tr></thead><tbody id="pwBody"></tbody></table></div>
+    <div class="sec-h"><h2>Gen chủ chốt của từng nhóm bệnh</h2><p><b>Ung thư:</b> các gen sai khác mạnh nhất giữa mô ung thư và mô bình thường, chọn bằng phân tích sai khác trên dữ liệu TCGA thật (40 mô lành, 40 mô ung thư mỗi loại); riêng ung thư đại trực tràng có thêm 6 gen gốc của đề tài. <b>Các bệnh khác</b> (tim mạch, thần kinh, chuyển hóa, thận, máu, tiêu hóa…): gen gây bệnh và gen nguy cơ đã được công nhận, lấy từ các nhóm gen chọn lọc của đề tài trong ngân hàng gen.</p></div>
+    <div class="filters"><label>Nhóm bệnh <select id="pwCancer"></select></label></div>
+    <div class="tscroll"><table><thead><tr><th>Gen</th><th>Vai trò trong bệnh</th><th>Con đường KEGG / Reactome</th><th>Quá trình sinh học (GO)</th></tr></thead><tbody id="pwBody"></tbody></table></div>
     <p class="note" id="pwNote">Chú giải nhúng sẵn trong trang, chạy được khi không có mạng: KEGG PATHWAY (cập nhật 04/12/2026; tên con đường đã dịch sang tiếng Việt), Reactome (CC BY 4.0) và Gene Ontology – quá trình sinh học (phát hành 26/07/2026, CC BY 4.0), tải ngày 07/12/2026. Bấm "+n mục" để xem hết. Gen không có trong các cơ sở dữ liệu này được tra trực tuyến từ UniProt (cần mạng).</p>
   </div>
   <div class="card sec">
@@ -2062,8 +2064,11 @@ function drawPS(host, P) {
 function fillSurvSelects() {
   const pw = $('#pwCancer'); pw.textContent = '';
   const o0 = el('option', null, pw, 'Gen của mẫu vừa nhập (theo đóng góp)'); o0.value = 'sample';
-  for (const c of CANCERS) { const o = el('option', null, pw, c.name); o.value = c.k; }
-  pw.value = 'crc';
+  const g1 = el('optgroup', null, pw); g1.label = 'Ung thư – gen biểu hiện của mô hình học máy (TCGA)';
+  for (const c of CANCERS) { const o = el('option', null, g1, c.name); o.value = c.k; }
+  const g2 = el('optgroup', null, pw); g2.label = 'Các nhóm bệnh khác – gen gây bệnh và gen nguy cơ (ngân hàng gen)';
+  for (const g of BANK_GROUPS) { const o = el('option', null, g2, g.name); o.value = 'b:' + g.key; }
+  pw.value = 'sample';   // mặc định: gen của mẫu vừa nhập
 }
 
 /* ==========================================================================
@@ -2160,17 +2165,23 @@ function fillOnline(cell, sym, db) {
     linkList(cell, items, x => db === 'KEGG' ? 'https://reactome.org/content/detail/' + x.id : 'https://amigo.geneontology.org/amigo/term/' + x.id, 3);
   });
 }
+// Ngoại lệ trong nhóm hỗn hợp: gen MODY là gen gây bệnh đơn gen; FTO ở nhóm béo phì là gen nguy cơ (GWAS)
+const ROLE_FIX = { 'g-t2d:HNF1A': 'cause', 'g-t2d:HNF4A': 'cause', 'g-t2d:HNF1B': 'cause', 'g-t2d:GCK': 'cause', 'g-t2d:INS': 'cause', 'g-obes:FTO': 'risk' };
 function pathwayGenes() {
   const v = $('#pwCancer').value;
   if (v === 'sample') return RES ? rankItems(RES).filter(o => o.sym).map(o => ({ g: o.sym, dir: o.dir, sample: true })) : [];
+  if (v.startsWith('b:')) {
+    const G = BANK_GROUPS.find(g => 'b:' + g.key === v), crc = CANCERS.find(c => c.k === 'crc');
+    return G.genes.map(g => G.kind === 'expr+mut' && crc.genes[g] ? { g, dir: crc.genes[g][1] - crc.genes[g][0] } : { g, role: ROLE_FIX[G.key + ':' + g] || (G.kind === 'gwas' ? 'risk' : 'cause') });
+  }
   const c = CANCERS.find(c => c.k === v); return Object.keys(c.genes).map(g => ({ g, dir: c.genes[g][1] - c.genes[g][0] }));
 }
 function renderPathway() {
   const gs = pathwayGenes(), tb = $('#pwBody'); tb.textContent = '';
-  if (!gs.length) { const tr = el('tr', null, tb); const td = el('td', 'muted', tr, RES ? 'Mẫu vừa nhập không có gen nào có tên chuẩn. Hãy chọn một loại ung thư.' : 'Chưa có mẫu. Hãy chạy dự đoán ở tab Dự đoán trước, hoặc chọn một loại ung thư.'); td.colSpan = 4; }
+  if (!gs.length) { const tr = el('tr', null, tb); const td = el('td', 'muted', tr, RES ? 'Mẫu vừa nhập không có gen nào có tên chuẩn. Hãy chọn một nhóm bệnh.' : 'Chưa có mẫu. Hãy chạy dự đoán ở tab Dự đoán trước, hoặc chọn một nhóm bệnh.'); td.colSpan = 4; }
   for (const o of gs) {
     const tr = el('tr', null, tb), td = el('td', null, tr); el('span', 'gsym', td, o.g); el('span', 'gfull', td, (HG.genes[o.g] || [''])[0]);
-    el('span', o.dir > 0 ? 'dir-up' : o.dir < 0 ? 'dir-down' : 'dir-n', el('td', null, tr), o.sample ? (o.dir > 0 ? '▲ Cao hơn ngưỡng' : o.dir < 0 ? '▼ Thấp hơn ngưỡng' : 'Trong ngưỡng') : (o.dir > 0 ? '▲ Tăng' : '▼ Giảm'));
+    el('span', o.dir > 0 ? 'dir-up' : o.dir < 0 ? 'dir-down' : 'dir-n', el('td', null, tr), o.role ? (o.role === 'risk' ? 'Gen nguy cơ (GWAS)' : 'Gen gây bệnh (đột biến)') : o.sample ? (o.dir > 0 ? '▲ Cao hơn ngưỡng' : o.dir < 0 ? '▼ Thấp hơn ngưỡng' : 'Trong ngưỡng') : (o.dir > 0 ? '▲ Tăng ở mô ung thư' : '▼ Giảm ở mô ung thư'));
     const T = termsOf(o.g), c1 = el('td', null, tr), c2 = el('td', null, tr);
     if (T.KEGG.length || T.Reactome.length) termCell(c1, [{ tag: T.KEGG.length ? 'KEGG' : '', items: T.KEGG, max: 4 }, { tag: 'Reactome', items: T.Reactome, max: 2 }]); else fillOnline(c1, o.g, 'KEGG');
     if (T.GO.length) termCell(c2, [{ tag: '', items: T.GO, max: 4 }]); else fillOnline(c2, o.g, 'GO');
@@ -2582,7 +2593,7 @@ function showView(name) {
 function route() { const v = ROUTES[location.hash.slice(1)] || 'predict'; showView(v); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', route);
 // Khi có kết quả mới: chọn sẵn loại ung thư và gen ở các tab khác
-function onNewResult() { $('#pwCancer').value = RES ? 'sample' : 'crc'; }
+function onNewResult() { $('#pwCancer').value = 'sample'; }
 let rsz = 0;
 window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (curView === 'predict' && showRes && RES) renderResults(); if (curView === 'survival') renderPS(); }, 150); });
 
