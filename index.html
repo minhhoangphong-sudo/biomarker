@@ -1690,7 +1690,8 @@ $('#btnPredict').addEventListener('click', () => {
   showRes = true; $('#scr-in').hidden = true; $('#scr-out').hidden = false;   // hiện màn hình trước để biểu đồ đo đúng bề rộng
   renderResults(); onNewResult(); window.scrollTo(0, 0); $('#h-out').focus({ preventScroll: true });
 });
-$('#btnBack').addEventListener('click', () => { showRes = false; $('#scr-out').hidden = true; $('#scr-in').hidden = false; window.scrollTo(0, 0); $('#h-in').focus({ preventScroll: true }); });
+$('#btnBack').addEventListener('click', () => { showRes = false; RES = null; onNewResult();   // xóa kết quả cũ: mọi tab khác trở về trạng thái ban đầu
+  $('#scr-out').hidden = true; $('#scr-in').hidden = false; window.scrollTo(0, 0); $('#h-in').focus({ preventScroll: true }); });
 let showRes = false;
 // Đọc ngưỡng an toàn người dùng đặt
 function readSafe() {
