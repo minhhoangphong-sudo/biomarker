@@ -629,14 +629,17 @@ footer a{color:var(--soft)}
     <h1>Bản đồ ưu tiên kiểm chứng ướt <span class="en">(Wet-Lab Validation Priority Queue)</span></h1>
     <p class="lede">Sau khi phân tích trên máy tính (in-silico), phòng thí nghiệm thường không đủ nguồn lực để làm RT-qPCR hoặc Western blot cho tất cả các gen cùng lúc. Hệ thống xếp hạng các gen trong mẫu dựa trên sự kết hợp giữa độ lệch ngưỡng, mức đóng góp tín hiệu và độ ổn định, rồi gợi ý thứ tự ưu tiên kiểm chứng thực nghiệm. Đây là cầu nối trực tiếp giữa kết quả tính toán trên web và kế hoạch thao tác thật trong phòng thí nghiệm tiền lâm sàng.</p>
   </header>
-  <div class="card">
+  <div class="card" id="wqEmpty" hidden>
+    <div class="sec-h"><h2>Chưa có mẫu</h2><p>Hãy nhập danh sách gen và bấm "Chạy Dự đoán AI" ở tab Dự đoán. Bản đồ ưu tiên kiểm chứng của mẫu sẽ hiện ở đây.</p></div>
+  </div>
+  <div class="card wq-res">
     <div class="wq-head"><div><p class="wq-src" id="wqSrc"></p><p class="wq-verdict" id="wqVerdict"></p></div><div class="wq-sum" id="wqSum"></div></div>
   </div>
-  <div class="card sec">
+  <div class="card sec wq-res">
     <div class="sec-h"><h2>Hàng đợi kiểm chứng</h2><p>Gen được sắp theo điểm ưu tiên, từ cao xuống thấp. Ba thanh nhỏ là ba thành phần của điểm.</p></div>
     <div class="tscroll"><table class="wq"><thead><tr><th>#</th><th>Gen</th><th>Giá trị / ngưỡng khỏe mạnh</th><th>Độ lệch ngưỡng</th><th>Đóng góp tín hiệu</th><th>Độ ổn định</th><th>Điểm</th><th>Gợi ý thực nghiệm</th></tr></thead><tbody id="wqBody"></tbody></table></div>
   </div>
-  <div class="card sec">
+  <div class="card sec wq-res">
     <div class="sec-h"><h2>Gen nội chuẩn đề xuất cho RT-qPCR</h2><p>Gen nội chuẩn (reference gene) dùng để chuẩn hóa kết quả RT-qPCR theo phương pháp ΔΔCt. Theo hướng dẫn MIQE, nên dùng ít nhất 2 gen nội chuẩn và kiểm tra độ ổn định của chúng trên chính loại mô đang đo (ví dụ bằng geNorm hoặc NormFinder).</p></div>
     <div id="wqRef"></div>
   </div>
@@ -2518,8 +2521,11 @@ function wqAction(r) {
   return it.dev > 0 ? `Lệch nhẹ, tín hiệu yếu; chưa cần đo riêng.${expect}` : 'Nằm trong ngưỡng khỏe mạnh; chưa cần đo riêng, có thể giữ làm đối chứng nền.';
 }
 function renderWetLab() {
-  const R = RES || demoRes(), Q = wetQueue(R);
-  $('#wqSrc').textContent = `${RES ? 'Mẫu vừa nhập' : 'Mẫu ví dụ'} · ${R.src || ''} · ${R.items.length} gen`;
+  // Chưa chạy dự đoán: chỉ hiện thông báo "Chưa có mẫu" và phần cách tính điểm
+  $('#wqEmpty').hidden = !!RES; document.querySelectorAll('#v-wetlab .wq-res').forEach(c => c.hidden = !RES);
+  if (!RES) return;
+  const R = RES, Q = wetQueue(R);
+  $('#wqSrc').textContent = `Mẫu vừa nhập · ${R.src || ''} · ${R.items.length} gen`;
   const vd = $('#wqVerdict'); vd.textContent = verdictOf(R);
   vd.style.color = R.state === 'sick' ? '#f87171' : R.state === 'healthy' ? 'var(--good)' : 'var(--gold)';
   const sum = $('#wqSum'); sum.textContent = '';
