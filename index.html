@@ -484,7 +484,7 @@ footer a{color:var(--soft)}
   <header class="mast">
     <p class="eyebrow">Phân tích tiên lượng sống</p>
     <h1>Đường cong sống còn theo mẫu vừa nhập</h1>
-    <p class="lede">Đường cong được tính lại mỗi khi bạn chạy dự đoán, từ chính danh sách gen và giá trị biểu hiện vừa nhập. Giá trị ở mức khỏe mạnh giữ đường cong ở trên cao; giá trị càng bất thường thì đường cong càng đi xuống nhanh theo thời gian.</p>
+    <p class="lede">Đường cong được tính lại mỗi khi bạn chạy dự đoán, từ chính danh sách gen và giá trị biểu hiện vừa nhập. Với ung thư, mẫu được so với bệnh nhân trung bình của đoàn hệ sống còn (mô hình Cox); với các bệnh khác, mẫu được so với người khỏe mạnh theo mức lệch ngưỡng. Đường "Người khỏe mạnh" giống nhau trong mọi trường hợp.</p>
   </header>
   <div class="card" id="psCard">
     <div class="sec-h"><h2 id="psTitle">Đường cong sống còn dự đoán</h2><p id="psSub"></p></div>
@@ -1922,7 +1922,10 @@ function kmCurve(rows) {
 const kmAt = (k, t) => { let s = 1; for (const p of k.pts) { if (p.t <= t) s = p.s; else break; } return s; };
 /* ---------- I0. ĐƯỜNG CONG SỐNG CÒN THEO MẪU VỪA NHẬP ----------
    Cách A (gen của mô hình học máy): mô hình hồi quy Cox (Cox proportional hazards) khớp trên đoàn hệ sống còn
-     của loại ung thư tương ứng. Đường cong của mẫu: S(t | x) = exp(−H0(t) · e^(β·x)), H0 là nguy cơ tích lũy nền (Breslow).
+     của loại ung thư tương ứng. Đường cong của mẫu: S(t | x) = exp(−H0(t) · e^(β·z)), H0 là nguy cơ tích lũy nền (Breslow)
+     ứng với bệnh nhân trung bình (z = 0). HR được so với bệnh nhân trung bình của đoàn hệ, không so với mô lành, và mỗi z
+     được giới hạn trong ±2,5 độ lệch chuẩn để mô hình không ngoại suy ra ngoài vùng dữ liệu đã học.
+   Đường "Người khỏe mạnh" dùng chung cho cả hai cách: còn 95% sau 10 năm.
    Cách B (các gen khác): không có dữ liệu sống còn, nên dùng giả định của mô phỏng:
      nguy cơ nền λ0 sao cho người khỏe còn 95% sau 10 năm, và tỉ số nguy cơ HR = e^(3 × điểm bất thường).
    Cả hai cách đều cộng tính theo từng gen, nên phần đóng góp của mỗi gen vào log(HR) được tính chính xác. */
@@ -1962,30 +1965,33 @@ function coxFor(key) {
   for (const k of ord) { S0 += Math.exp(eta(k)); s0At.set(t[k], S0); }
   const evT = [...new Set(S.rows.filter(r => r.e).map(r => r.t))].sort((a, c) => a - c);
   for (const tt of evT) { const d = S.rows.filter(r => r.e && r.t === tt).length; cum += d / s0At.get(tt); times.push(tt); H0.push(cum); }
-  return (COX[key] = { b, mu, sd, times, H0, genes: S.genes });
+  // Hiệu chỉnh: đoàn hệ sống còn là mô phỏng, mức trung bình của nó lệch khoảng 1 độ lệch chuẩn so với mô ung thư TCGA thật.
+  // Lấy mức trung bình của mô ung thư TCGA làm "bệnh nhân trung bình" (z = 0); dời cả đoàn hệ một hằng số không làm đổi β và H0.
+  const C = CANCERS.find(c => c.k === key), muT = S.genes.map((g, j) => C && C.genes[g] ? C.genes[g][1] : mu[j]);
+  return (COX[key] = { b, mu: muT, muSim: mu, sd, times, H0, genes: S.genes });
 }
 const H0at = (m, t) => { let h = 0; for (let i = 0; i < m.times.length && m.times[i] <= t; i++) h = m.H0[i]; return h; };
 const PS_GRID = Array.from({ length: SURV_MAX + 1 }, (_, i) => i);
+// Đường "Người khỏe mạnh" chung cho mọi mẫu: còn 95% sau 10 năm; Z_CAP: giới hạn độ lệch chuẩn trong mô hình Cox
+const LAM_H = -Math.log(.95) / SURV_MAX, HEALTHY_CURVE = PS_GRID.map(t => Math.exp(-LAM_H * t)), Z_CAP = 2.5;
 function survivalFor(R) {
   if (!R) return null;
   const ml = R.ml, hasMl = ml && R.primary === 'ml';
   if (hasMl || (ml && !R.pe.pool.length)) {
     // Cách A: Cox trên đoàn hệ ung thư của cơ quan được dự đoán
     const cancer = CANCERS.find(c => c.organ === ml.organ), key = cancer.k, M = coxFor(key);
-    const nk = CLASSES.findIndex(c => c.type === 'normal' && c.organ === ml.organ);
     const parts = M.genes.map((g, j) => {
-      const it = R.items.find(o => o.sym === g), zu = it ? (it.v - M.mu[j]) / M.sd[j] : 0, zh = (CSTAT[nk].m[FIDX.get(g)] - M.mu[j]) / M.sd[j];
-      return { g, v: it ? it.v : null, zu, zh, lp: M.b[j] * (zu - zh), b: M.b[j] };
+      const it = R.items.find(o => o.sym === g), z0 = it ? (it.v - M.mu[j]) / M.sd[j] : 0, zu = clamp(z0, -Z_CAP, Z_CAP);
+      return { g, v: it ? it.v : null, zu, capped: Math.abs(z0) > Z_CAP, lp: M.b[j] * zu, b: M.b[j] };
     });
-    const lpU = parts.reduce((s, o) => s + M.b[M.genes.indexOf(o.g)] * o.zu, 0), lpH = parts.reduce((s, o) => s + M.b[M.genes.indexOf(o.g)] * o.zh, 0);
-    const curve = lp => PS_GRID.map(t => Math.exp(-H0at(M, t) * Math.exp(lp)));
-    return { method: 'cox', cancer, user: curve(lpU), healthy: curve(lpH), cohort: kmCurve(SURV[key].rows), hr: Math.exp(lpU - lpH), parts, used: parts.filter(o => o.v !== null).length };
+    const lpU = parts.reduce((s, o) => s + o.lp, 0);
+    return { method: 'cox', cancer, user: PS_GRID.map(t => Math.exp(-H0at(M, t) * Math.exp(lpU))), healthy: HEALTHY_CURVE, cohort: kmCurve(SURV[key].rows), hr: Math.exp(lpU), parts, used: parts.filter(o => o.v !== null).length, capped: parts.filter(o => o.capped).length };
   }
   // Cách B: giả định theo điểm bất thường của bộ đối chiếu panel
-  const pe = R.pe, m = pe.disease || pe.cands[0] || null, its = m ? m.its : pe.pool, k = Math.max(1, its.length), lam = -Math.log(.95) / SURV_MAX;
+  const pe = R.pe, m = pe.disease || pe.cands[0] || null, its = m ? m.its : pe.pool, k = Math.max(1, its.length);
   const parts = its.map(it => ({ g: it.g, v: it.v, lp: 3 * it.dev / k }));
   const lp = parts.reduce((s, o) => s + o.lp, 0);
-  return { method: 'rule', panel: m, user: PS_GRID.map(t => Math.exp(-lam * t * Math.exp(lp))), healthy: PS_GRID.map(t => Math.exp(-lam * t)), cohort: null, hr: Math.exp(lp), parts, used: its.length };
+  return { method: 'rule', panel: m, user: PS_GRID.map(t => Math.exp(-LAM_H * t * Math.exp(lp))), healthy: HEALTHY_CURVE, cohort: null, hr: Math.exp(lp), parts, used: its.length };
 }
 function survAt(c, t) { return c[Math.min(c.length - 1, Math.round(t))]; }
 function medianOf(c) { const i = c.findIndex(s => s <= .5); return i < 0 ? null : i; }
@@ -1996,7 +2002,8 @@ function renderPS() {
     $('#psTitle').textContent = 'Chưa có mẫu'; $('#psSub').textContent = 'Hãy nhập danh sách gen và bấm "Chạy Dự đoán AI" ở tab Dự đoán. Đường cong sống còn của mẫu sẽ hiện ở đây.';
     ['#psTiles', '#psFig', '#psLegend', '#psContrib'].forEach(s => $(s).textContent = ''); $('#psContribHead').textContent = ''; $('#psRead').textContent = ''; $('#psNote').textContent = ''; return;
   }
-  const risk = P.hr < 1.5 ? 'thấp' : P.hr < 3 ? 'trung bình' : 'cao';
+  const cox = P.method === 'cox';
+  const risk = cox ? (P.hr < .8 ? 'thấp hơn bệnh nhân trung bình' : P.hr <= 1.25 ? 'tương đương bệnh nhân trung bình' : 'cao hơn bệnh nhân trung bình') : (P.hr < 1.5 ? 'thấp' : P.hr < 3 ? 'trung bình' : 'cao');
   $('#psTitle').textContent = 'Đường cong sống còn dự đoán cho mẫu vừa nhập';
   $('#psSub').textContent = P.method === 'cox'
     ? `Mô hình Cox khớp trên đoàn hệ ${P.cancer.name.toLowerCase()} (${SURV[P.cancer.k].rows.length} bệnh nhân), dùng ${P.used}/${P.parts.length} gen sống còn có trong mẫu của bạn.`
@@ -2005,19 +2012,21 @@ function renderPS() {
   const tile = (k, v) => { const d = el('div', null, tl); el('dt', null, d, k); el('dd', null, d, v); };
   const med = medianOf(P.user);
   tile('Còn sống sau 1 năm', pct(survAt(P.user, 12), 0)); tile('Còn sống sau 5 năm', pct(survAt(P.user, 60), 0));
-  tile('Trung vị sống còn', med === null ? `trên ${SURV_MAX / 12} năm` : `${vi(med, 0)} tháng`); tile('Nguy cơ so với khỏe mạnh', `HR ${vi(P.hr, 2)} · ${risk}`);
+  tile('Trung vị sống còn', med === null ? `trên ${SURV_MAX / 12} năm` : `${vi(med, 0)} tháng`); tile(cox ? 'Nguy cơ so với bệnh nhân trung bình' : 'Nguy cơ so với khỏe mạnh', `HR ${vi(P.hr, 2)}`);
   drawPS($('#psFig'), P);
   const lg = $('#psLegend'); lg.textContent = '';
   const li = (col, t, dash) => { const l = el('li', null, lg), k = el('i', 'key', l); k.style.background = dash ? 'repeating-linear-gradient(90deg,' + col + ' 0 4px,transparent 4px 7px)' : col; el('span', null, l, t); };
-  li(C_PS, 'Mẫu vừa nhập'); li(C_NORM, P.method === 'cox' ? 'Đối chứng: các gen ở mức mô bình thường' : 'Đối chứng khỏe mạnh'); if (P.cohort) li(AXIS, 'Trung bình đoàn hệ (Kaplan-Meier)', true);
+  li(C_PS, 'Mẫu vừa nhập'); li(C_NORM, 'Người khỏe mạnh (giả định chung: còn 95% sau 10 năm)'); if (P.cohort) li(AXIS, `Bệnh nhân trung bình của đoàn hệ ${P.cancer.name.toLowerCase()} (Kaplan-Meier)`, true);
   // Phần đóng góp của từng gen vào log(HR)
   const items = P.parts.slice().sort((a, b) => Math.abs(b.lp) - Math.abs(a.lp)).slice(0, 10);
-  $('#psContribHead').textContent = `Mỗi thanh là phần đóng góp của một gen vào log(tỉ số nguy cơ) so với đối chứng khỏe mạnh. Đỏ: làm đường cong đi xuống nhanh hơn; xanh: giữ đường cong ở trên cao. Tổng các phần = log(HR) = ${vi(Math.log(P.hr), 2)}.`;
+  $('#psContribHead').textContent = `Mỗi thanh là phần đóng góp của một gen vào log(tỉ số nguy cơ) so với ${cox ? 'bệnh nhân trung bình của đoàn hệ' : 'người khỏe mạnh'}. Đỏ: làm đường cong đi xuống nhanh hơn; xanh: giữ đường cong ở trên cao. Tổng các phần = log(HR) = ${vi(Math.log(P.hr), 2)}.` + (cox && P.capped ? ` Có ${P.capped} gen lệch quá ±${vi(Z_CAP, 1)} độ lệch chuẩn so với đoàn hệ nên được giới hạn ở mức đó, để mô hình không ngoại suy.` : '');
   barDiverge($('#psContrib'), items.map(o => ({ g: o.g, v: o.v, val: o.lp })));
   const top = items.filter(o => Math.abs(o.lp) > .05).slice(0, 3);
-  $('#psRead').textContent = `Sau 5 năm, mẫu vừa nhập còn ${pct(survAt(P.user, 60), 0)} so với ${pct(survAt(P.healthy, 60), 0)} ở đối chứng khỏe mạnh (tỉ số nguy cơ ${vi(P.hr, 2)}, mức rủi ro ${risk}).` + (top.length ? ` Gen ảnh hưởng nhiều nhất: ${top.map(o => `${o.g} (${o.lp > 0 ? 'tăng' : 'giảm'} nguy cơ)`).join(', ')}.` : ' Không gen nào làm thay đổi đáng kể nguy cơ.');
+  $('#psRead').textContent = (cox
+    ? `Sau 5 năm, mẫu vừa nhập còn ${pct(survAt(P.user, 60), 0)}, so với ${pct(kmAt(P.cohort, 60), 0)} ở bệnh nhân trung bình của đoàn hệ và ${pct(survAt(P.healthy, 60), 0)} ở người khỏe mạnh (tỉ số nguy cơ so với bệnh nhân trung bình ${vi(P.hr, 2)}, mức rủi ro ${risk}).`
+    : `Sau 5 năm, mẫu vừa nhập còn ${pct(survAt(P.user, 60), 0)} so với ${pct(survAt(P.healthy, 60), 0)} ở người khỏe mạnh (tỉ số nguy cơ ${vi(P.hr, 2)}, mức rủi ro ${risk}).`) + (top.length ? ` Gen ảnh hưởng nhiều nhất: ${top.map(o => `${o.g} (${o.lp > 0 ? 'tăng' : 'giảm'} nguy cơ)`).join(', ')}.` : ' Không gen nào làm thay đổi đáng kể nguy cơ.');
   $('#psNote').textContent = P.method === 'cox'
-    ? 'Đoàn hệ sống còn (300 bệnh nhân mỗi loại ung thư, theo dõi tối đa 10 năm) là dữ liệu MÔ PHỎNG, nên đường cong minh họa cách mô hình Cox biến mức biểu hiện thành tiên lượng, không phải tiên lượng thật cho người bệnh. Gen sống còn không có trong mẫu được lấy bằng mức trung bình của đoàn hệ.'
+    ? 'Đoàn hệ sống còn (300 bệnh nhân mỗi loại ung thư, theo dõi tối đa 10 năm) là dữ liệu MÔ PHỎNG, nên đường cong minh họa cách mô hình Cox biến mức biểu hiện thành tiên lượng, không phải tiên lượng thật cho người bệnh. Mô hình chỉ học từ bệnh nhân ung thư, nên mẫu được so với bệnh nhân trung bình của đoàn hệ (mức trung bình của mô ung thư TCGA thật); đường "Người khỏe mạnh" là giả định chung (95% sau 10 năm), giống hệt khi so với các bệnh khác. Gen sống còn không có trong mẫu được lấy bằng mức trung bình của đoàn hệ.'
     : 'Không có dữ liệu sống còn cho các gen này, nên đường cong dùng giả định của mô phỏng: người khỏe còn 95% sau 10 năm, và mỗi phần trăm điểm bất thường làm tăng nguy cơ theo hàm mũ (HR tối đa e³ ≈ 20). Đây là minh họa, không phải tiên lượng thật.';
 }
 function barDiverge(host, items) {
@@ -2048,8 +2057,10 @@ function drawPS(host, P) {
   // vẽ dần đường cong của mẫu
   try { const L = pu.getTotalLength(); pu.style.strokeDasharray = L; pu.style.strokeDashoffset = L; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pu.classList.add('ps-anim'); else pu.style.strokeDashoffset = 0; } catch (e) {}
   if (c.w >= 520) {
-    const ends = [{ y: Y(P.user[SURV_MAX]), t: 'Mẫu vừa nhập', col: C_PS }, { y: Y(P.healthy[SURV_MAX]), t: 'Khỏe mạnh', col: C_NORM }].sort((a, b) => a.y - b.y);
-    if (ends[1].y - ends[0].y < 16) ends[1].y = ends[0].y + 16;
+    const ends = [{ y: Y(P.user[SURV_MAX]), t: 'Mẫu vừa nhập', col: C_PS }, { y: Y(P.healthy[SURV_MAX]), t: 'Khỏe mạnh', col: C_NORM }];
+    if (P.cohort) ends.push({ y: Y(kmAt(P.cohort, SURV_MAX)), t: 'TB đoàn hệ', col: AXIS });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
     ends.forEach(e => sv('text', { x: X(SURV_MAX) + 8, y: e.y + 4, class: 'lb' }, c.svg, e.t));
   }
   const cross = sv('line', { y1: m.t, y2: m.t + ph, stroke: '#e2e8f0', 'stroke-opacity': .5, visibility: 'hidden' }, c.svg);
