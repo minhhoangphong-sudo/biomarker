@@ -430,7 +430,7 @@ footer a{color:var(--soft)}
           <label for="tissueSel"><b>Loại mô của mẫu</b></label>
           <select id="tissueSel" required aria-required="true"><option value="">— Bắt buộc: chọn loại mô —</option><option value="__auto">Không biết (để trang tự đoán, dễ bỏ sót ung thư hơn)</option></select>
           <span class="note">Bắt buộc chọn. Khoảng tham chiếu khỏe mạnh lấy theo từng gen và từng mô (người hiến tặng khỏe mạnh GTEx), nên phải biết mẫu lấy từ mô nào. Mô ngoài 5 cơ quan thì mô hình ung thư không áp dụng.</span>
-          <p class="parse warn-auto" id="tissueWarn" hidden>⚠ Khi để trang tự đoán loại mô, ung thư bị bỏ sót nhiều hơn hẳn: trên bộ dữ liệu GEO độc lập, 60/373 khối u bị bỏ sót, so với 5/373 khi chọn đúng mô. Nếu trang không đoán được mô, nó sẽ không kết luận "khỏe mạnh".</p>
+          <p class="parse warn-auto" id="tissueWarn" hidden>⚠ Khi để trang tự đoán loại mô, ung thư bị bỏ sót nhiều hơn: trên bộ dữ liệu GEO độc lập, 14/373 khối u bị báo "khỏe mạnh", so với 5/373 khi chọn đúng mô. Nếu trang không đoán được mô, nó sẽ không kết luận "khỏe mạnh".</p>
         </div>
         <p class="parse" id="parseMsg" aria-live="polite"></p>
       </div>
@@ -1540,17 +1540,36 @@ function tissueFromText(t) {
   const i = REF.tissues.findIndex((x, k) => [w, par].some(q => q && (q.trim() === x.toLowerCase() || q.trim() === REF.vn[k].toLowerCase() || w.startsWith(REF.vn[k].toLowerCase() + ' ('))));
   return i >= 0 ? REF.tissues[i] : null;
 }
+// Ghi nhớ dữ liệu lúc loại mô được đặt; dữ liệu bị thay bằng mẫu khác thì bắt chọn lại loại mô
+let TISSUE_ANCHOR = null, TISSUE_NOTE = null, TISSUE_RESET = false;
+const dataKey = t => new Set(parseGeneText(t, false).rows.map(r => (r.sym || r.raw) + ':' + r.v.toFixed(2)));
+function setTissue(v) { $('#tissueSel').value = v || ''; $('#tissueWarn').hidden = v !== '__auto'; TISSUE_ANCHOR = v ? dataKey($('#geneText').value) : null; TISSUE_RESET = false; }
+// Gọi khi ô nhập đổi: nếu phần lớn cặp (gen, giá trị) đã khác so với lúc chọn mô thì đây là mẫu khác
+function checkNewData(fromLoad) {
+  const t = $('#geneText').value, cur = dataKey(t);
+  let changed = !!fromLoad;
+  if (!changed && TISSUE_ANCHOR && $('#tissueSel').value) {
+    // sửa vài dòng hay thêm gen: giữ loại mô (và cập nhật mốc); thay gần hết dữ liệu: coi là mẫu khác
+    let kept = 0; for (const k of TISSUE_ANCHOR) if (cur.has(k)) kept++;
+    if (!TISSUE_ANCHOR.size || kept / TISSUE_ANCHOR.size >= .5) { TISSUE_ANCHOR = cur; return; }
+    changed = true;
+  }
+  if (!changed) { if (!$('#tissueSel').value && !TISSUE_ANCHOR) { const tf = tissueFromText(t); if (tf && cur.size) { setTissue(tf); TISSUE_NOTE = tf; } } return; }
+  const tf = tissueFromText(t), had = !!$('#tissueSel').value || TISSUE_RESET;
+  if (tf) { setTissue(tf); TISSUE_NOTE = tf; }
+  else { setTissue(''); TISSUE_RESET = had; }
+}
 function describeInput() {
   const P = parseGeneText($('#geneText').value, $('#rawTpm').checked), msg = $('#parseMsg'), rows = P.rows;
   msg.textContent = '';
-  const tf = tissueFromText($('#geneText').value);
-  if (tf && $('#tissueSel').value !== tf) { $('#tissueSel').value = tf; $('#tissueWarn').hidden = tf !== '__auto'; }
+  const tf = TISSUE_NOTE; TISSUE_NOTE = null;
   if (P.refuse) { msg.textContent = P.refuse; return; }
   if (!rows.length) { msg.textContent = P.bad.length ? `Chưa đọc được dòng nào (lỗi ở dòng ${P.bad.slice(0, 5).join(', ')}).` : ''; return; }
   const inModel = rows.filter(r => r.sym && FIDX.has(r.sym)).length, known = rows.filter(r => r.sym).length;
   el('b', null, msg, rows.length + ' gen');
   msg.append(`: ${inModel} gen của mô hình học máy, ${known - inModel} gen khác nhận diện được` + (rows.length - known ? `, ${rows.length - known} tên chưa nhận ra` : '') + (P.bad.length ? `. Bỏ qua ${P.bad.length} dòng sai định dạng` : '') + '.');
   for (const w of P.warn) { el('br', null, msg); msg.append('⚠ ' + w); }
+  if (TISSUE_RESET) { el('br', null, msg); el('b', 'warn-t', msg, '⚠ Dữ liệu đã đổi sang mẫu khác: hãy chọn lại loại mô của mẫu này.'); }
   if (tf) { el('br', null, msg); msg.append(tf === '__auto' ? 'Tệp ghi loại mô là "Không biết": trang sẽ tự đoán mô (dễ bỏ sót ung thư hơn).' : `Loại mô đọc từ dòng ghi chú trong tệp: ${tissueVn(tf)} (đã chọn sẵn ở ô "Loại mô của mẫu").`); }
 }
 // Mẫu thật lấy từ TCGA (GDC): mô ung thư đại trực tràng TCGA-A6-2679-01A, đơn vị log2(TPM + 1)
@@ -1565,15 +1584,15 @@ const FILLS = {
 };
 let inputSource = '';
 const FILL_TISSUE = { healthy: 'Colon', breast: 'Breast', lung: 'Lung' };   // mẫu điền nhanh đã biết mô
-$$('[data-fill]').forEach(b => b.addEventListener('click', () => { $('#geneText').value = FILLS[b.dataset.fill](); $('#tissueSel').value = FILL_TISSUE[b.dataset.fill]; $('#tissueWarn').hidden = true; $('#rawTpm').checked = false; inputSource = b.textContent; describeInput(); setMsg($('#goMsg'), '', ''); }));
-$('#geneText').addEventListener('input', () => { inputSource = 'Dữ liệu nhập tay'; describeInput(); });
+$$('[data-fill]').forEach(b => b.addEventListener('click', () => { $('#geneText').value = FILLS[b.dataset.fill](); setTissue(FILL_TISSUE[b.dataset.fill]); $('#rawTpm').checked = false; inputSource = b.textContent; describeInput(); setMsg($('#goMsg'), '', ''); }));
+$('#geneText').addEventListener('input', () => { inputSource = 'Dữ liệu nhập tay'; checkNewData(false); describeInput(); });
 $('#rawTpm').addEventListener('change', describeInput);
 
 function loadText(text, name) {
   const { rows } = parseGeneText(text, false);
   if (!rows.length) { setMsg($('#fileMsg'), 'err', `Không đọc được gen nào trong ${name}. Tệp cần 2 cột: tên gen và giá trị.`); return; }
   $('#geneText').value = `# Từ tệp ${name}\n` + text.replace(/^﻿/, '').trim();
-  inputSource = 'Tệp ' + name; describeInput();
+  inputSource = 'Tệp ' + name; checkNewData(true); describeInput();
   setMsg($('#fileMsg'), 'ok', `Đã đọc ${name}: ${rows.length} dòng dữ liệu. Kiểm tra ở ô bên phải rồi bấm Chạy Dự đoán AI.`);
 }
 // Tệp Excel nhiều trang tính: mỗi trang là một mẫu (2 cột gen, giá trị); trang hướng dẫn/tổng hợp được bỏ qua
@@ -1614,7 +1633,7 @@ const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => readFile(e.dataTransfer.files[0]));
-$('#trySample').addEventListener('click', () => { $('#rawTpm').checked = false; loadText(SAMPLE_CSV, SAMPLE_NAME); $('#tissueSel').value = 'Colon'; $('#tissueWarn').hidden = true; setMsg($('#fileMsg'), 'ok', 'Đã nạp tệp mẫu: mô ung thư đại trực tràng thật TCGA-A6-2679-01A (GDC), 6 gen; loại mô đã đặt là Đại tràng. Bấm Chạy Dự đoán AI.'); });
+$('#trySample').addEventListener('click', () => { $('#rawTpm').checked = false; loadText(SAMPLE_CSV, SAMPLE_NAME); setTissue('Colon'); setMsg($('#fileMsg'), 'ok', 'Đã nạp tệp mẫu: mô ung thư đại trực tràng thật TCGA-A6-2679-01A (GDC), 6 gen; loại mô đã đặt là Đại tràng. Bấm Chạy Dự đoán AI.'); });
 // Tải tệp mẫu: trong khung xem của claude.ai dùng quyền "downloads", nơi khác dùng liên kết tải bình thường
 let saver = null;
 function askSaver() { if (saver || !window.claude || typeof window.claude.use !== 'function') return; window.claude.use('downloads').then(ns => { if (ns && typeof ns.save === 'function') saver = ns; }).catch(() => {}); }
@@ -1670,6 +1689,16 @@ function mlPredict(x, organ) {
   return { p, pT, pOrg, state, k, tumorK, normK, phi, base, fx, organ: org, refK: normK, sub: sm, used: cols.length };
 }
 
+// Xác suất theo cơ quan của mô hình KHÔNG bị giới hạn theo mô đã chọn (dùng để kiểm tra mô đã chọn có khớp hồ sơ gen)
+function organCheck(x) {
+  const cols = []; for (let j = 0; j < NF; j++) if (x[j] === x[j]) cols.push(j);
+  if (cols.length < MIN_ML) return null;
+  const sm = subModel(cols, null), p = rfPredict(sm.M, Float64Array.from(cols.map(j => x[j]))), op = {};
+  for (const o of ORGANS) op[o.k] = 0;
+  p.forEach((v, k) => { const o = CLASSES[k].organ; if (o && o in op && !CLASSES[k].oos) op[o] += v; });
+  let top = null; for (const o in op) if (!top || op[o] > op[top]) top = o;
+  return { op, top, p: op[top], used: cols.length };
+}
 /* ---------- F2. Khoảng tham chiếu khỏe mạnh theo từng gen và từng mô (GTEx) ----------
    Mỗi gen, mỗi mô: phân vị 2,5 – 50 – 97,5 của mô người hiến tặng khỏe mạnh (GTEx).
    Mô chưa xác định được → dùng khoảng chung của mọi mô (rộng, nên ít khi báo lệch). */
@@ -1769,6 +1798,13 @@ function predict(rows, tissueSel, warn) {
   else if (ml && ml.state !== 'oos' && (ml.pOrg >= .5 || ml.state !== 'unsure')) { tissue = ORGANS.find(o => o.k === ml.organ).gtex; tissueHow = 'ml'; }
   else { inf = inferTissue(rows); if (inf && inf.sure) { tissue = inf.tissue; tissueHow = 'profile'; } }
   const mlUse = !!(ml && ml.state !== 'oos');
+  // Mô đã chọn có khớp hồ sơ gen không? Mô hình tự do (không giới hạn cơ quan) thấy rõ một cơ quan khác → không kết luận
+  let mismatch = null;
+  if (tissueSel) {
+    const oc = organCheck(x);
+    if (oc && oc.top !== selOrgan && (selOrgan ? (oc.p >= .5 && oc.op[selOrgan] < .15) || (oc.p >= .35 && oc.op[selOrgan] < .1 && oc.p >= 4 * oc.op[selOrgan]) : oc.p >= .8 && oc.used >= 10)) mismatch = { organ: oc.top, p: oc.p, hard: !!selOrgan };
+    if (!mismatch) { const inf = inferTissue(rows); if (inf && inf.sure && inf.margin >= 1 && inf.tissue !== tissueSel) mismatch = { tissue: inf.tissue, hard: false }; }
+  }
   const items = rows.map(r => {
     // gen của mô hình chỉ thuộc bộ máy học máy khi mô hình thật sự được dùng; nếu không, nó được đối chiếu như mọi gen khác
     const inModel = mlUse && !!(r.sym && FIDX.has(r.sym)), ref = healthyRef(r.sym, tissue), dev = devOf(r.v, ref);
@@ -1788,6 +1824,7 @@ function predict(rows, tissueSel, warn) {
   if (rows.length >= 3 && vals.every(v => v === vals[0])) na.push(`mọi giá trị đều bằng ${vi(vals[0], 2)}, có thể dữ liệu bị hỏng hoặc chưa chuẩn hóa`);
   if (!known) na.push('không nhận ra tên gen nào (cần tên gen chuẩn HGNC hoặc mã Ensembl ENSG…)');
   if (ml && ml.state === 'oos') na.push(`mô hình học máy thấy mẫu giống ${CLASSES[ml.k].name.toLowerCase()} nhất, nằm ngoài 5 cơ quan mà mô hình hỗ trợ`);
+  if (mismatch && mismatch.hard) na.push(`loại mô đã chọn (${tissueVn(tissueSel).toLowerCase()}) không khớp hồ sơ gen: khi không bị giới hạn theo mô, mô hình thấy mẫu giống mô ${organVn(mismatch.organ)} (${pct(mismatch.p, 0)}) hơn hẳn. Hãy kiểm tra lại ô "Loại mô của mẫu"`);
   if (tissueSel && !selOrgan && known) na.push(`mô đã chọn (${tissueVn(tissueSel).toLowerCase()}) không thuộc 5 cơ quan của mô hình ung thư`);
   if (pe.state === 'na') na.push(`chỉ có ${pe.pool.length} gen ngoài mô hình có khoảng tham chiếu, cần ít nhất ${MIN_POOL} gen để kết luận`);
   if (!ml && !pe.pool.length && known && !pe.onlyHk) na.push('các gen đã nhập chưa có khoảng tham chiếu khỏe mạnh');
@@ -1795,12 +1832,14 @@ function predict(rows, tissueSel, warn) {
   if (panTissueHealthy) na.push('không xác định được loại mô, nên chỉ so được với khoảng tham chiếu chung của mọi mô; khoảng này quá rộng (gần như giá trị nào cũng nằm trong) để kết luận "khỏe mạnh"');
   // Mẫu giống ung thư của cơ quan ngoài phạm vi: không để bộ đối chiếu panel gọi là "khỏe mạnh"
   const oosTumor = ml && ml.state === 'oos' && isTumor(ml.k);
-  if (na.length && (primary === 'na' || oosTumor || (primary === 'panel' && panTissueHealthy) || (rows.length >= 3 && vals.every(v => v === vals[0])))) primary = 'na';
+  if (na.length && (primary === 'na' || oosTumor || (mismatch && mismatch.hard) || (primary === 'panel' && panTissueHealthy) || (rows.length >= 3 && vals.every(v => v === vals[0])))) primary = 'na';
   // Giá trị đóng góp (SHAP) theo bộ máy chính
   if (primary === 'ml') { for (const it of items) if (it.inModel) it.phi = ml.phi[FIDX.get(it.sym)]; }
   else if (primary === 'panel') { for (const it of pe.pool) it.phi = it.dev / pe.pool.length; }
   const state = primary === 'ml' ? ml.state : primary === 'panel' ? pe.state : 'na';
-  return { rows, items, x, ml, pe, primary, state, na, tissue, tissueHow, inf, tissueSel, warn: warn || [], used: ml ? ml.used : 0, refK: ml ? ml.refK : -1 };
+  const W = [...(warn || [])];
+  if (mismatch && !mismatch.hard) W.push(mismatch.organ ? `Hồ sơ gen giống mô ${organVn(mismatch.organ)} hơn mô đã chọn (${tissueVn(tissueSel).toLowerCase()}); hãy kiểm tra lại loại mô` : `Mức biểu hiện khớp với khoảng tham chiếu của ${tissueVn(mismatch.tissue).toLowerCase()} hơn mô đã chọn (${tissueVn(tissueSel).toLowerCase()}); hãy kiểm tra lại loại mô`);
+  return { rows, items, x, ml, pe, primary, state, na, tissue, tissueHow, inf, tissueSel, mismatch, warn: W, used: ml ? ml.used : 0, refK: ml ? ml.refK : -1 };
 }
 // Các gen có đóng góp lớn nhất (dùng cho SHAP, gel, 3D)
 function topShap(n) { return (RES ? RES.items : []).filter(it => it.phi !== null).sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi) || b.dev - a.dev).slice(0, n); }
@@ -1820,15 +1859,17 @@ $('#btnPredict').addEventListener('click', () => {
   showRes = true; $('#scr-in').hidden = true; $('#scr-out').hidden = false;   // hiện màn hình trước để biểu đồ đo đúng bề rộng
   renderResults(); onNewResult(); window.scrollTo(0, 0); $('#h-out').focus({ preventScroll: true });
 });
-$('#btnBack').addEventListener('click', () => { showRes = false; RES = null; onNewResult();   // xóa kết quả cũ: mọi tab khác trở về trạng thái ban đầu
+$('#btnBack').addEventListener('click', () => { showRes = false; RES = null; onNewResult(); setTissue(''); describeInput();   // xóa kết quả cũ: mọi tab khác trở về trạng thái ban đầu
   $('#scr-out').hidden = true; $('#scr-in').hidden = false; window.scrollTo(0, 0); $('#h-in').focus({ preventScroll: true }); });
 let showRes = false;
 // Ô chọn loại mô của mẫu (mô GTEx)
-$('#tissueSel').addEventListener('change', () => { $('#tissueWarn').hidden = $('#tissueSel').value !== '__auto'; if ($('#tissueSel').value) setMsg($('#goMsg'), '', ''); });
+$('#tissueSel').addEventListener('change', () => { setTissue($('#tissueSel').value); if ($('#tissueSel').value) setMsg($('#goMsg'), '', ''); describeInput(); });
 { const sel = $('#tissueSel'); REF.tissues.forEach((t, i) => { const o = el('option', null, sel, `${REF.vn[i]}${ORGANS.some(g => g.gtex === t) ? ' · có mô hình ung thư' : ''}`); o.value = t; }); }
 
 /* ---------- Mục 1: kết luận ---------- */
 // Trạng thái "khó xác định" hiển thị là Novel Molecular Anomaly, nền vàng
+// Mô hình chỉ học một loại mô học cho mỗi cơ quan; với phổi, cần ghi rõ để không gọi nhầm loại tế bào vảy là loại tuyến
+const LUNG_NOTE = { lung: ' Lưu ý: mô hình chỉ học ung thư phổi biểu mô tuyến (TCGA-LUAD), không phân biệt được ung thư phổi tế bào vảy hay loại khác, nên kết luận chỉ nên hiểu là "ung thư phổi"; loại mô học cần xác định bằng giải phẫu bệnh.' };
 const NOVEL_NAME = 'Novel Molecular Anomaly (chưa xác định rõ)', NOVEL_TAG = '◆ Trạng thái: bất thường phân tử chưa xác định rõ';
 const isNovel = R => R.state === 'unsure' && !(R.primary === 'panel' && R.pe.onlyHk);
 const verdictClass = R => R.state === 'sick' ? 'bad' : R.state === 'healthy' ? 'ok' : isNovel(R) || R.state === 'abn' ? 'novel' : 'unk';
@@ -1845,11 +1886,11 @@ function renderResults() {
   const refName = R.tissue ? `khoảng tham chiếu của ${tissueVn(R.tissue).toLowerCase()} khỏe mạnh (GTEx)` : 'khoảng tham chiếu chung của mọi mô (GTEx)';
   if (R.primary === 'na') {
     tag('? Trạng thái: không đánh giá được'); title('Không đủ dữ liệu để kết luận');
-    sub('Trang không đưa ra kết luận vì: ' + R.na.join('; ') + '.' + (R.ml && R.ml.state === 'oos' ? ' Nếu mẫu thật sự thuộc một trong 5 cơ quan, hãy chọn đúng loại mô ở ô "Loại mô của mẫu" rồi chạy lại.' : ' Hãy nhập thêm gen, kiểm tra tên gen và đơn vị log2(TPM + 1).'));
+    sub('Trang không đưa ra kết luận vì: ' + R.na.join('; ') + '.' + (R.mismatch && R.mismatch.hard ? '' : R.ml && R.ml.state === 'oos' ? ' Nếu mẫu thật sự thuộc một trong 5 cơ quan, hãy chọn đúng loại mô ở ô "Loại mô của mẫu" rồi chạy lại.' : ' Hãy nhập thêm gen, kiểm tra tên gen và đơn vị log2(TPM + 1).'));
     big('—', 'không kết luận');
   } else if (R.primary === 'ml') {
     const acc = ml.sub.acc;
-    if (ml.state === 'sick') { tag('⚠ Trạng thái: phát hiện dấu hiệu bệnh'); title(CLASSES[ml.tumorK].full); sub(`Mẫu có kiểu biểu hiện gen giống mô ung thư ${organVn(ml.organ)} trong dữ liệu TCGA. Tỉ lệ ung thư so với mô lành của cơ quan này: ${pct(ml.pT, 1)}.`); big(pct(ml.p[ml.tumorK], 1), 'xác suất của loại ung thư này'); }
+    if (ml.state === 'sick') { tag('⚠ Trạng thái: phát hiện dấu hiệu bệnh'); title(CLASSES[ml.tumorK].full); sub(`Mẫu có kiểu biểu hiện gen giống mô ung thư ${organVn(ml.organ)} trong dữ liệu TCGA. Tỉ lệ ung thư so với mô lành của cơ quan này: ${pct(ml.pT, 1)}.` + (LUNG_NOTE[ml.organ] || '')); big(pct(ml.p[ml.tumorK], 1), 'xác suất của loại ung thư này'); }
     else if (ml.state === 'healthy') { tag('✓ Trạng thái: KHỎE MẠNH / BÌNH THƯỜNG (Healthy Control)'); title('Không phát hiện dấu hiệu bệnh'); sub(`Kiểu biểu hiện gen giống ${CLASSES[ml.normK].name.toLowerCase()} trong dữ liệu GTEx/TCGA.`); big(pct(1 - ml.pT, 1), 'độ tin cậy là mô bình thường'); }
     else { tag(NOVEL_TAG); title(NOVEL_NAME); sub(`Mô hình không phân định được mô lành hay mô ung thư ${organVn(ml.organ)}: tỉ lệ ung thư ${pct(ml.pT, 1)}, nằm giữa ngưỡng 40% và 60%. Nhập thêm gen để kết quả rõ hơn.`); big(pct(ml.pT, 1), 'tỉ lệ ung thư (chưa đủ chắc chắn)'); }
     if (ml.state !== 'unsure') el('span', 'chip' + (acc < .75 ? ' warn' : ''), meta, `Độ tin cậy: ${confWord(ml.state === 'sick' ? ml.p[ml.tumorK] : 1 - ml.pT, acc)}`);
@@ -1860,7 +1901,7 @@ function renderResults() {
       const outs = pe.pool.filter(it => it.dev > 0);
       tag('⚠ Trạng thái: biểu hiện gen bất thường'); title(`${outs.length}/${pe.pool.length} gen lệch khoảng tham chiếu`);
       sub(`Các gen ${listG(outs)} nằm ngoài ${refName}. Trang không gọi tên bệnh: mức biểu hiện mRNA không đủ để chẩn đoán bệnh di truyền (bệnh di truyền được xác định bằng giải trình tự tìm biến thể gây bệnh), và một gen lệch có thể do mô, tuổi hay cách xử lý mẫu. Mục 2 liệt kê các nhóm bệnh có chứa những gen này chỉ để tra cứu.`);
-      big(pct(1 - pe.fracIn, 0), 'mức lệch trung bình khỏi khoảng tham chiếu');
+      big(`${outs.length}/${pe.pool.length} gen`, `lệch khỏi khoảng tham chiếu (mức lệch trung bình ${pct(1 - pe.fracIn, 0)})`);
     } else if (pe.state === 'healthy') {
       tag('✓ Trạng thái: KHỎE MẠNH / BÌNH THƯỜNG (Healthy Control)'); title('Không phát hiện dấu hiệu bệnh');
       const flag = pe.list.filter(m => m.abn > 0);
