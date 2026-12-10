@@ -388,9 +388,7 @@ footer a{color:var(--soft)}
       <li>Chuẩn bị danh sách gen và mức biểu hiện theo log2(TPM + 1) của <b>một</b> mẫu mô. Dùng tên gen chuẩn HGNC hoặc mã Ensembl; số thập phân viết 6.37 hay 6,37 đều được.</li>
       <li>Tải lên tệp CSV (Hình thức 1), hoặc gõ hay dán danh sách vào ô nhập tự do (Hình thức 2) theo dạng <span class="mono">TÊN_GEN, GIÁ_TRỊ</span>.</li>
       <li>Chọn loại mô nếu biết, rồi bấm <b>Chạy Dự đoán AI</b>. Khi dữ liệu thiếu hoặc mẫu ngoài phạm vi, trang ghi "không đánh giá được" thay vì đoán.</li>
-    </ol>
-    <div class="card perf" id="perfCard"><h2>Hiệu năng mô hình trên dữ liệu thật</h2><div id="perfBody"></div></div>
-    <ol class="howto" hidden>
+
     </ol>
     <div class="grid2">
       <!-- HÌNH THỨC 1: tải tệp -->
@@ -1738,7 +1736,7 @@ function predict(rows, tissueSel, warn) {
   // Mô dùng làm tham chiếu
   let tissue = null, tissueHow = 'none', inf = null;
   if (tissueSel) { tissue = tissueSel; tissueHow = 'user'; }
-  else if (ml && ml.state !== 'oos' && ml.pOrg >= .5) { tissue = ORGANS.find(o => o.k === ml.organ).gtex; tissueHow = 'ml'; }
+  else if (ml && ml.state !== 'oos' && (ml.pOrg >= .5 || ml.state !== 'unsure')) { tissue = ORGANS.find(o => o.k === ml.organ).gtex; tissueHow = 'ml'; }
   else { inf = inferTissue(rows); if (inf && inf.sure) { tissue = inf.tissue; tissueHow = 'profile'; } }
   const mlUse = !!(ml && ml.state !== 'oos');
   const items = rows.map(r => {
@@ -2707,11 +2705,6 @@ window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(()
    ========================================================================== */
 (function init() {
   $('#ledeIn').textContent = `Nhập bất kỳ tập gen nào, bao nhiêu gen cũng được. ${NF} gen có dữ liệu huấn luyện (${CANCERS.map(c => Object.keys(c.genes).length + ' gen ' + organVn(c.organ)).join(', ')}) đi vào mô hình Random Forest huấn luyện trên dữ liệu thật TCGA + GTEx (${K} nhóm: mô lành hoặc ung thư của ${ORGANS.length} cơ quan, cộng 2 nhóm "ngoài phạm vi"). Mọi gen khác được đối chiếu với ${PANELS.length.toLocaleString('vi-VN')} nhóm bệnh (${new Set(PANELS.flatMap(P => P.genes)).size.toLocaleString('vi-VN')} gen) trong ngân hàng gen (ClinGen, Orphanet, OncoKB, IntOGen và 5 nhóm của đề tài) và so với khoảng tham chiếu khỏe mạnh theo từng gen, từng mô (GTEx, ${REF.tissues.length} loại mô).`;
-  { const pb = $('#perfBody'), ev = RF_EVAL; pb.textContent = '';
-    el('p', 'note', pb, `Độ chính xác cân bằng (trung bình theo nhóm) của mô hình đầy đủ 36 gen: ${pct(RF_ACC, 1)} trên tập kiểm tra gồm bệnh nhân và người hiến tặng mô hình chưa từng thấy (TCGA + GTEx, tách theo người; mỗi nhóm tối đa 200 mẫu). Huấn luyện trên ${XTR.length.toLocaleString('vi-VN')} mẫu thật.`);
-    const tb = el('table', null, pb), hr = el('tr', null, el('thead', null, tb)); ['Nhóm', 'Số mẫu kiểm tra', 'Đúng'].forEach(h => el('th', null, hr, h));
-    const bd = el('tbody', null, tb); CLASSES.forEach((c, k) => { const [ok, n] = ev.per[k]; if (!n) return; const tr = el('tr', null, bd); el('td', null, tr, c.name + (c.oos ? ' (ngoài phạm vi)' : '')); el('td', 'num', tr, String(n)); el('td', 'num', tr, pct(ok / n, 0)); });
-    el('p', 'note', pb, `Kiểm định độc lập GEO GSE50760 (Hàn Quốc, phòng thí nghiệm và quy trình khác): ${GEO_EVAL.T[0]}/${GEO_EVAL.T[1]} u đại trực tràng nguyên phát và ${GEO_EVAL.N[0]}/${GEO_EVAL.N[1]} mô đại tràng lành được gọi đúng. Chỉ có bộ độc lập cho đại trực tràng; 4 loại ung thư còn lại chưa được kiểm định độc lập. Giới hạn đã biết: ung thư biểu mô tuyến của cơ quan khác (dạ dày, tụy) hay bị gán nhầm vào ung thư đại trực tràng hoặc vú, vì 36 gen không đủ phân biệt các cơ quan này. Khi chỉ nhập một phần trong 36 gen, mô hình được huấn luyện lại và độ chính xác riêng hiện ở màn hình kết quả.`); }
   const bb = $('#bankbar');
   [[vi(BANK_STATS.genes, 0).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), 'gen có liên quan đến bệnh'], [vi(BANK_STATS.orpha, 0).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), 'bệnh hiếm (Orphanet)'], [vi(BANK_STATS.clingen, 0).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), 'bệnh đã đánh giá (ClinGen)'], [String(BANK_STATS.cancers), 'loại ung thư có gen driver (IntOGen)'], [PANELS.length.toLocaleString('vi-VN'), 'nhóm bệnh để đối chiếu'], [String(NF), 'gen trong mô hình học máy'], ...(PDB ? [[Object.keys(PDB.g).length.toLocaleString('vi-VN'), 'gen có chú giải con đường sinh học'], ...[0, 1, 2].map(d => [PDB.t.filter(t => t[0] === d).length.toLocaleString('vi-VN'), ['con đường KEGG', 'con đường Reactome', 'quá trình sinh học (GO)'][d]])] : [])].forEach(([v, t]) => { const d = el('div', null, bb); el('dt', null, d, t); el('dd', null, d, v); });
   $('#bankDesc').textContent = `Gồm ${BANK_STATS.genes.toLocaleString('vi-VN')} gen có liên quan đến bệnh: ClinGen (mức độ bằng chứng gen–bệnh), Orphanet (${BANK_STATS.orpha.toLocaleString('vi-VN')} bệnh hiếm), OncoKB (gen ung thư), IntOGen (gen driver trong ${BANK_STATS.cancers} loại ung thư) và 5 nhóm chữ ký của đề tài. Tên gen được chuẩn hóa theo HGNC (${BANK_STATS.hgnc.toLocaleString('vi-VN')} gen), nên gõ HER2 cũng tìm được ERBB2.` + (PDB ? ` Có ${Object.keys(PDB.g).length.toLocaleString('vi-VN')} gen được chú giải con đường sinh học từ KEGG, Reactome và Gene Ontology.` : '');
