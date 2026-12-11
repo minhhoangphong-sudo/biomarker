@@ -239,6 +239,7 @@ figcaption{font-size:13.5px;color:var(--muted);margin-bottom:8px}
 .gelwrap{position:relative;border-radius:12px;overflow:hidden;background:#05070d;border:1px solid var(--line2)}
 .gelwrap canvas{display:block;width:100%;height:460px}
 .alert{border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.06);border-radius:12px;padding:12px 14px;font-size:13.5px;color:var(--soft)}
+.top-note{margin:0 0 18px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px;line-height:1.55}
 footer{max-width:1240px;margin:0 auto;padding:22px 24px 40px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 footer a{color:var(--soft)}
 
@@ -383,6 +384,7 @@ footer a{color:var(--soft)}
 </header>
 
 <main class="page">
+<p class="top-note"><b>Lưu ý:</b> Biomarker ML là nền tảng hỗ trợ nghiên cứu khoa học, sàng lọc dấu ấn sinh học (biomarker) tiền lâm sàng và tham khảo chuyên môn từ dữ liệu biểu hiện gen của mô. Kết quả phân tích có giá trị tham chiếu định lượng; quyết định chẩn đoán xác định và điều trị cần được bác sĩ chuyên khoa đối chiếu cùng các xét nghiệm lâm sàng chuẩn.</p>
 <!-- ============================ TAB 1: DỰ ĐOÁN ============================ -->
 <section class="pg" id="v-predict">
   <div id="scr-in">
@@ -395,7 +397,7 @@ footer a{color:var(--soft)}
     <ol class="howto">
       <li>Chuẩn bị danh sách gen và mức biểu hiện theo log2(TPM + 1) của <b>một</b> mẫu mô. Dùng tên gen chuẩn HGNC hoặc mã Ensembl; số thập phân viết 6.37 hay 6,37 đều được.</li>
       <li>Tải lên tệp CSV (Hình thức 1), hoặc gõ hay dán danh sách vào ô nhập tự do (Hình thức 2) theo dạng <span class="mono">TÊN_GEN, GIÁ_TRỊ</span>.</li>
-      <li>Chọn loại mô nếu biết, rồi bấm <b>Chạy Dự đoán AI</b>. Khi dữ liệu thiếu hoặc mẫu ngoài phạm vi, trang ghi "không đánh giá được" thay vì đoán.</li>
+      <li>Chọn loại mô của mẫu (bắt buộc; không biết thì chọn "Không biết"), rồi bấm <b>Chạy Dự đoán AI</b>. Khi dữ liệu thiếu hoặc mẫu ngoài phạm vi, trang ghi "không đánh giá được" thay vì đoán.</li>
 
     </ol>
     <div class="grid2">
@@ -447,9 +449,8 @@ footer a{color:var(--soft)}
     <div class="rhead">
       <header class="mast" style="margin-bottom:12px">
         <p class="eyebrow">Kết quả</p>
-        <h1 id="h-out" tabindex="-1">Kết quả phân tích (minh họa nghiên cứu)</h1>
+        <h1 id="h-out" tabindex="-1">Kết quả phân tích</h1>
         <p class="lede" id="resSrc"></p>
-        <p class="note research-note">Kết quả là minh họa nghiên cứu, không dùng để chẩn đoán hay quyết định điều trị.</p>
       </header>
       <button type="button" class="btn" id="btnBack">Nhập mẫu khác</button>
     </div>
@@ -684,7 +685,6 @@ footer a{color:var(--soft)}
 </main>
 
 <footer>
-  <p><b>Lưu ý:</b> Biomarker ML là nền tảng hỗ trợ nghiên cứu khoa học, sàng lọc dấu ấn sinh học (biomarker) tiền lâm sàng và tham khảo chuyên môn từ dữ liệu biểu hiện gen của mô. Kết quả phân tích có giá trị tham chiếu định lượng; quyết định chẩn đoán xác định và điều trị cần được bác sĩ chuyên khoa đối chiếu cùng các xét nghiệm lâm sàng chuẩn.</p>
   <p id="srcList"></p>
 </footer>
 
@@ -2362,8 +2362,6 @@ function renderPS() {
     $('#psSub').textContent = `Mô hình Cox khớp trên đoàn hệ TCGA thật: ${M.n} bệnh nhân ${P.cancer.name.toLowerCase()}, ${M.events} ca tử vong. Dùng ${P.used}/${P.parts.length} gen của cơ quan này có trong mẫu của bạn. Đường cong được quy về người ${who}.`;
     tile('Còn sống sau 1 năm', both(12)); tile('Còn sống sau 5 năm', both(60));
     tile('Trung vị sống còn', med === null ? `trên ${SURV_MAX / 12} năm` : `${vi(med, 0)} tháng`); tile('Độ tin cậy của mô hình', `C = ${vi(M.cidx, 2)} · HR ${vi(P.hr, 2)}`);
-    const w = $('#psWarn'); w.hidden = false;
-    w.textContent = `⚠ Độ tin cậy thấp. Chỉ số C của mô hình là ${vi(M.cidx, 2)}: chọn ngẫu nhiên hai bệnh nhân, mô hình chỉ đoán đúng ai sống lâu hơn trong ${pct(M.cidx, 0)} số cặp (50% là đoán mò). Đường màu cam là mức trung bình ước tính cho những khối u có biểu hiện gen giống mẫu này, không phải dự đoán cho riêng một người. Đường nét đứt (đoàn hệ thật) đáng tin hơn.`;
     drawPS($('#psFig'), P);
     legendPS([[C_PS, `Ước tính từ biểu hiện gen của mẫu, người ${who} (Cox, C = ${vi(M.cidx, 2)}, độ tin cậy thấp)`], [C_NORM, `Người khỏe mạnh ${who} (bảng sống Hoa Kỳ 2023)`], [AXIS, `Đoàn hệ TCGA ${P.cancer.name.toLowerCase()} (Kaplan-Meier, dữ liệu thật, tuổi trung vị ${vi(P.EX.medAge, 0)})`, true]]);
     $('#psContribH').hidden = false;
