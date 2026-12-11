@@ -362,6 +362,7 @@ footer a{color:var(--soft)}
 .ps-in input,.ps-in select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:inherit;min-width:0}
 .ps-in input{width:5.5em}
 .ps-dis{flex:1 1 320px;min-width:0}.ps-dis select{flex:1;max-width:100%;width:100%}
+.mismatch-warn{margin:10px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:600}
 .ps-warn{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:600;line-height:1.5}
 .ps-in .note{margin:0}
 </style>
@@ -674,7 +675,7 @@ footer a{color:var(--soft)}
       <li><b>Đóng góp tín hiệu:</b> mức đóng góp của gen vào kết luận của bộ máy chính (giá trị SHAP của mô hình học máy, hoặc phần đóng góp vào mức lệch khỏi khoảng tham chiếu), chia cho mức đóng góp lớn nhất trong mẫu.</li>
       <li><b>Độ ổn định:</b> trung bình của hai phần. (1) Độ tin cậy của khoảng tham chiếu: khoảng GTEx của đúng mô của mẫu = 1; khoảng chung của mọi mô (khi chưa xác định được mô) = 0,5; gen chưa có khoảng tham chiếu = 0. (2) Biên an toàn trước sai số kỹ thuật: giá trị vượt khoảng tham chiếu từ 1 đơn vị log2 (khoảng 2 lần, mức dao động kỹ thuật thường gặp) trở lên = 1, càng sát khoảng càng thấp.</li>
       <li><b>Chia nhóm:</b> điểm ≥ 0,70 là <b>Ưu tiên 1</b> (nên đo RT-qPCR trước); 0,45–0,70 là <b>Ưu tiên 2</b> (kiểm chứng bổ sung); dưới 0,45 là <b>Nhóm ổn định/nền</b>. Gen nằm trong ngưỡng khỏe mạnh luôn ở Nhóm ổn định/nền, dù có đóng góp vào kết luận (ví dụ gen giúp mô hình nhận ra mô lành). Ngưỡng 0,70 buộc một gen phải vừa lệch rõ vừa đóng góp vào kết luận mới vào Ưu tiên 1; gen lệch mạnh nhưng ít đóng góp sẽ ở Ưu tiên 2. Gen nội chuẩn (GAPDH, ACTB…) không xếp hàng mà được dùng để chuẩn hóa.</li>
-      <li><b>ΔΔCt kỳ vọng</b> ước lượng từ chênh lệch log2 giữa giá trị đo và trung vị của mô khỏe mạnh (GTEx) (mỗi đơn vị log2 ≈ 1 chu kỳ qPCR). Đây là ước lượng thô để lên kế hoạch, không phải kết quả đo.</li>
+      <li><b>Mức chênh "khoảng N lần"</b> là tỉ số thô trên thang TPM+1 giữa mẫu và giữa khoảng tham chiếu khỏe mạnh (GTEx). Đây không phải mức thay đổi RT-qPCR kỳ vọng: với gen biểu hiện thấp, việc cộng 1 làm tỉ số nhỏ đi nhiều (ví dụ ITLN2: khoảng 14 lần theo TPM+1 nhưng khoảng 328 lần theo TPM). Chỉ dùng để xếp thứ tự, không dùng để dự đoán ΔCt.</li>
     </ul>
     <p class="note">Bản đồ này chỉ gợi ý thứ tự ưu tiên dựa trên kết quả tính toán; thiết kế thí nghiệm (số lặp sinh học, đối chứng, mồi) cần được người hướng dẫn và phòng thí nghiệm quyết định.</p>
   </div>
@@ -1398,7 +1399,7 @@ const ORGANS = [
 const CANCERS = [
   { k: 'crc', en: 'Colorectal adenocarcinoma', organ: 'colon', name: 'Ung thư đại trực tràng', tcga: 'TCGA-COAD, TCGA-READ', genes: {} },
   { k: 'brca', en: 'Breast invasive carcinoma', organ: 'breast', name: 'Ung thư vú', tcga: 'TCGA-BRCA', genes: {} },
-  { k: 'luad', en: 'Lung adenocarcinoma', organ: 'lung', name: 'Ung thư phổi (biểu mô tuyến)', tcga: 'TCGA-LUAD', genes: {} },
+  { k: 'luad', en: 'Lung cancer', organ: 'lung', name: 'Ung thư phổi', tcga: 'TCGA-LUAD', genes: {} },
   { k: 'lihc', en: 'Liver hepatocellular carcinoma', organ: 'liver', name: 'Ung thư biểu mô tế bào gan', tcga: 'TCGA-LIHC', genes: {} },
   { k: 'thca', en: 'Papillary thyroid carcinoma', organ: 'thyroid', name: 'Ung thư tuyến giáp (thể nhú)', tcga: 'TCGA-THCA', genes: {} }
 ];
@@ -1477,9 +1478,12 @@ function fixGene(raw) {
   return { sym: normSym(t), note: null };
 }
 // Đọc số theo cả kiểu Việt Nam (6,37; 1.000.000) và kiểu quốc tế (6.37)
+// dotThousands: tệp dùng dấu phẩy thập phân (kiểu Việt Nam), khi đó "6.370" là sáu nghìn ba trăm bảy mươi;
+// còn lại "6.370" là 6,37 (định dạng "Gene, Value" dùng dấu chấm thập phân)
+let DOT_THOUSANDS = false;
 function parseNum(tok) {
   const t = String(tok).trim().replace(/^["']|["']$/g, '');
-  if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.'));
+  if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^[-+]?\d{1,3}(\.\d{3}){2,}$/.test(t) || (DOT_THOUSANDS && /^[-+]?\d{1,3}(\.\d{3})+$/.test(t))) return parseFloat(t.replace(/\./g, '').replace(',', '.'));
   if (/^[-+]?\d+,\d+$/.test(t)) return parseFloat(t.replace(',', '.'));
   if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return parseFloat(t);
   return NaN;
@@ -1495,6 +1499,7 @@ function parseGeneText(text, rawTpm) {
   // Dấu phân cách: tab > chấm phẩy > phẩy > khoảng trắng (chọn một lần cho cả tệp)
   const delim = lines.some(l => l.t.includes('\t')) ? '\t' : lines.some(l => l.t.includes(';')) ? ';' : lines.some(l => l.t.includes(',')) ? ',' : ' ';
   const split = t => delim === ' ' ? t.split(/\s+/) : t.split(delim).map(x => x.trim());
+  DOT_THOUSANDS = delim !== ',' && lines.some(l => split(l.t).slice(1).some(x => /^[-+]?\d+,\d+$/.test(x.replace(/^["']|["']$/g, ''))));
   // Dòng tiêu đề: dòng đầu mà các cột sau cột gen không phải số
   let gCol = 0, vCol = 1, hasHead = false;
   const first = split(lines[0].t);
@@ -1551,7 +1556,7 @@ function checkNewData(fromLoad) {
   if (!changed && TISSUE_ANCHOR && $('#tissueSel').value) {
     // sửa vài dòng hay thêm gen: giữ loại mô (và cập nhật mốc); thay gần hết dữ liệu: coi là mẫu khác
     let kept = 0; for (const k of TISSUE_ANCHOR) if (cur.has(k)) kept++;
-    if (!TISSUE_ANCHOR.size || kept / TISSUE_ANCHOR.size >= .5) { TISSUE_ANCHOR = cur; return; }
+    if (TISSUE_ANCHOR.size < 3 || kept / TISSUE_ANCHOR.size >= .5) { if (TISSUE_ANCHOR.size < 3 || cur.size >= TISSUE_ANCHOR.size) TISSUE_ANCHOR = cur; return; }
     changed = true;
   }
   if (!changed) { if (!$('#tissueSel').value && !TISSUE_ANCHOR) { const tf = tissueFromText(t); if (tf && cur.size) { setTissue(tf); TISSUE_NOTE = tf; } } return; }
@@ -1697,7 +1702,8 @@ function organCheck(x) {
   for (const o of ORGANS) op[o.k] = 0;
   p.forEach((v, k) => { const o = CLASSES[k].organ; if (o && o in op && !CLASSES[k].oos) op[o] += v; });
   let top = null; for (const o in op) if (!top || op[o] > op[top]) top = o;
-  return { op, top, p: op[top], used: cols.length };
+  const k = argmax(p), freeOrgan = CLASSES[k].oos ? null : CLASSES[k].organ;   // cơ quan của lớp xác suất cao nhất
+  return { op, top, p: op[top], used: cols.length, freeOrgan };
 }
 /* ---------- F2. Khoảng tham chiếu khỏe mạnh theo từng gen và từng mô (GTEx) ----------
    Mỗi gen, mỗi mô: phân vị 2,5 – 50 – 97,5 của mô người hiến tặng khỏe mạnh (GTEx).
@@ -1802,6 +1808,7 @@ function predict(rows, tissueSel, warn) {
   let mismatch = null;
   if (tissueSel) {
     const oc = organCheck(x);
+    if (oc && selOrgan && oc.freeOrgan && oc.freeOrgan !== selOrgan) mismatch = { organ: oc.freeOrgan, p: oc.op[oc.freeOrgan], hard: false };
     if (oc && oc.top !== selOrgan && (selOrgan ? (oc.p >= .5 && oc.op[selOrgan] < .15) || (oc.p >= .35 && oc.op[selOrgan] < .1 && oc.p >= 4 * oc.op[selOrgan]) : oc.p >= .8 && oc.used >= 10)) mismatch = { organ: oc.top, p: oc.p, hard: !!selOrgan };
     if (!mismatch) { const inf = inferTissue(rows); if (inf && inf.sure && inf.margin >= 1 && inf.tissue !== tissueSel) mismatch = { tissue: inf.tissue, hard: false }; }
   }
@@ -1893,7 +1900,7 @@ function renderResults() {
     if (ml.state === 'sick') { tag('⚠ Trạng thái: phát hiện dấu hiệu bệnh'); title(CLASSES[ml.tumorK].full); sub(`Mẫu có kiểu biểu hiện gen giống mô ung thư ${organVn(ml.organ)} trong dữ liệu TCGA. Tỉ lệ ung thư so với mô lành của cơ quan này: ${pct(ml.pT, 1)}.` + (LUNG_NOTE[ml.organ] || '')); big(pct(ml.p[ml.tumorK], 1), 'xác suất của loại ung thư này'); }
     else if (ml.state === 'healthy') { tag('✓ Trạng thái: KHỎE MẠNH / BÌNH THƯỜNG (Healthy Control)'); title('Không phát hiện dấu hiệu bệnh'); sub(`Kiểu biểu hiện gen giống ${CLASSES[ml.normK].name.toLowerCase()} trong dữ liệu GTEx/TCGA.`); big(pct(1 - ml.pT, 1), 'độ tin cậy là mô bình thường'); }
     else { tag(NOVEL_TAG); title(NOVEL_NAME); sub(`Mô hình không phân định được mô lành hay mô ung thư ${organVn(ml.organ)}: tỉ lệ ung thư ${pct(ml.pT, 1)}, nằm giữa ngưỡng 40% và 60%. Nhập thêm gen để kết quả rõ hơn.`); big(pct(ml.pT, 1), 'tỉ lệ ung thư (chưa đủ chắc chắn)'); }
-    if (ml.state !== 'unsure') el('span', 'chip' + (acc < .75 ? ' warn' : ''), meta, `Độ tin cậy: ${confWord(ml.state === 'sick' ? ml.p[ml.tumorK] : 1 - ml.pT, acc)}`);
+    if (ml.state !== 'unsure') el('span', 'chip' + (acc < .75 || R.mismatch ? ' warn' : ''), meta, R.mismatch ? 'Độ tin cậy: thấp (mô đã chọn có thể không khớp mẫu)' : `Độ tin cậy: ${confWord(ml.state === 'sick' ? ml.p[ml.tumorK] : 1 - ml.pT, acc)}`);
     el('span', 'chip', meta, `Bộ máy: Random Forest · ${ml.used}/${NF} gen của mô hình`);
     el('span', 'chip' + (acc < .75 ? ' warn' : ''), meta, (ml.sub.full ? 'Mô hình đầy đủ' : `Huấn luyện lại với đúng ${ml.used} gen này${ml.sub.organ ? ' (chỉ mô ' + organVn(ml.sub.organ) + ')' : ''}`) + ` · đúng ${pct(acc, 0)} trên tập kiểm tra dữ liệu thật (TCGA/GTEx, tách theo bệnh nhân)`);
   } else {
@@ -1924,6 +1931,7 @@ function renderResults() {
   if (unk) el('span', 'chip warn', meta, `${unk} tên gen không nhận ra`);
   if (noref) el('span', 'chip', meta, `${noref} gen chưa có khoảng tham chiếu, không tính điểm`);
   for (const w of R.warn) el('span', 'chip warn', meta, '⚠ ' + w);
+  if (R.mismatch && !R.mismatch.hard && R.state === 'sick') { el('p', 'mismatch-warn', left, `⚠ Kiểm tra lại loại mô: khi không bị giới hạn theo mô đã chọn, mô hình thấy mẫu giống mô ${R.mismatch.organ ? organVn(R.mismatch.organ) : tissueVn(R.mismatch.tissue).toLowerCase()} hơn. Nếu chọn nhầm mô, tên loại ung thư ở trên có thể sai.`); }
   // Kết luận phụ của bộ máy còn lại
   const notes = [];
   if (R.primary === 'panel' && ml && ml.state !== 'oos') notes.push(`Random Forest với ${ml.used} gen biểu hiện: ${ml.state === 'sick' ? CLASSES[ml.tumorK].name.toLowerCase() + ' ' + pct(ml.p[ml.tumorK], 1) : ml.state === 'healthy' ? 'mô bình thường (' + pct(1 - ml.pT, 1) + ')' : 'chưa đủ chắc chắn'}.`);
@@ -2843,7 +2851,10 @@ function initGel() {
 function verdictOf(R) {
   if (R.state === 'sick') return 'Phát hiện dấu hiệu: ' + CLASSES[R.ml.tumorK].full;
   if (R.state === 'abn') return `Biểu hiện gen bất thường: ${R.pe.out}/${R.pe.pool.length} gen lệch khoảng tham chiếu`;
-  return R.state === 'healthy' ? 'Khỏe mạnh / Bình thường (Healthy Control)' : isNovel(R) ? NOVEL_NAME : 'Chưa đánh giá được (chỉ có gen chuẩn nội)';
+  if (R.state === 'healthy') return 'Khỏe mạnh / Bình thường (Healthy Control)';
+  if (R.state === 'na') return 'Không đánh giá được' + (R.na && R.na.length ? ': ' + R.na[0] : '');
+  if (R.primary === 'panel' && R.pe.onlyHk) return 'Chưa đánh giá được (chỉ có gen chuẩn nội)';
+  return isNovel(R) ? NOVEL_NAME : 'Chưa rõ: mô hình chưa phân định được mô lành hay mô bệnh';
 }
 function simPayload(R, demo) {
   const ranked = rankItems(R), maxPhi = Math.max(1e-9, ...ranked.map(it => Math.abs(it.phi || 0)));
@@ -2854,7 +2865,7 @@ function simPayload(R, demo) {
   const cn = R.ml ? CANCERS.find(x => x.organ === R.ml.organ) : null, key = it => (cn && cn.genes[it.g] ? 2 : 0) + (it.dev > 0 ? 1 : 0);
   const ng = ranked.map((it, i) => ({ it, i })).sort((p, q) => key(q.it) - key(p.it) || p.i - q.i).map(o => o.it);
   const names = ng.map(it => it.g), hubs = [], useful = new Set(ng.filter(it => it.dev > 0 || (cn && cn.genes[it.g])).map(it => it.g));
-  if (R.ml) {
+  if (cn) {
     const c = cn, up = names.filter(g => c.genes[g] && c.genes[g][1] > c.genes[g][0]), dn = names.filter(g => c.genes[g] && c.genes[g][1] < c.genes[g][0]);
     if (up.length) hubs.push({ name: '↑ Tăng trong ' + c.name.toLowerCase(), src: 'bộ gen biểu hiện TCGA', genes: up });
     if (dn.length) hubs.push({ name: '↓ Giảm trong ' + c.name.toLowerCase(), src: 'bộ gen biểu hiện TCGA', genes: dn });
@@ -2874,7 +2885,7 @@ function demoRes() { if (!DEMO) { DEMO = predict(parseGeneText(SAMPLE_CSV, false
 let simKey = null;
 function renderLab() {
   const R = RES || demoRes();
-  if (simKey !== R) { SIM.setData(simPayload(R, !RES)); simKey = R; }
+  if (simKey !== R) { simKey = R; try { SIM.setData(simPayload(R, !RES)); } catch (e) { console.error(e); SIM.setData({ src: R.src, demo: !RES, state: 'na', verdict: 'Không dựng được mô phỏng cho mẫu này', genes: [], net: { genes: [], hubs: [] }, surv: { method: 'none' } }); } }
   SIM.show();
   $('#labLede').textContent = RES
     ? `Toàn bộ cảnh được dựng lại từ mẫu vừa phân tích (${verdictOf(RES).toLowerCase()}): chuỗi DNA phát mRNA theo gen của mẫu, trạm Tiên lượng sống cho thấy 100 người giống mẫu so với 100 người đối chứng theo thời gian, và trạm Con đường sinh học nối các gen của mẫu với con đường và nhóm bệnh liên quan.`
@@ -2913,7 +2924,8 @@ function wetQueue(R) {
 }
 function wqAction(r) {
   const it = r.it, fold = Math.pow(2, Math.abs(r.diff));
-  const expect = it.dev > 0 ? ` Kỳ vọng ${r.diff > 0 ? 'tăng' : 'giảm'} khoảng ${vi(fold, 1)} lần so với mô khỏe mạnh (ΔΔCt ≈ ${r.diff > 0 ? '−' : '+'}${vi(Math.abs(r.diff), 1)} chu kỳ).` : '';
+  // Tỉ số thô trên thang TPM+1 giữa mẫu và giữa khoảng tham chiếu GTEx; KHÔNG phải mức thay đổi RT-qPCR kỳ vọng
+  const expect = it.dev > 0 ? ` Ước lượng thô: TPM+1 của mẫu ${r.diff > 0 ? 'cao' : 'thấp'} hơn giữa khoảng tham chiếu khỏe mạnh khoảng ${vi(fold, 1)} lần (không phải mức thay đổi RT-qPCR kỳ vọng; với gen biểu hiện thấp, chênh lệch theo TPM thật có thể lớn hơn nhiều).` : '';
   if (!it.sym) return 'Chưa nhận diện được tên gen chuẩn HGNC; kiểm tra lại tên trước khi thiết kế mồi.';
   if (r.tier === 0) return `<b>RT-qPCR trước</b> (≥ 3 lặp sinh học × 3 lặp kỹ thuật). Nếu xác nhận, kiểm chứng ở mức protein bằng <b>Western blot</b> hoặc <b>IHC</b>.${expect}`;
   if (r.tier === 1) return `<b>RT-qPCR bổ sung</b> ở đợt sau, có thể gộp chung plate với nhóm Ưu tiên 1.${expect}`;
