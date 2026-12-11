@@ -363,6 +363,7 @@ footer a{color:var(--soft)}
 .ps-in input,.ps-in select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:inherit;min-width:0}
 .ps-in input{width:5.5em}
 .ps-dis{flex:1 1 320px;min-width:0}.ps-dis select{flex:1;max-width:100%;width:100%}
+.v-match{margin:10px 0 0;padding:8px 12px;border-left:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 8%,transparent);border-radius:0 8px 8px 0}
 .mismatch-warn{margin:10px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:600}
 .ps-warn{margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:600;line-height:1.5}
 .ps-in .note{margin:0}
@@ -461,11 +462,11 @@ footer a{color:var(--soft)}
     </section>
 
     <section class="sec card">
-      <div class="sec-h"><span class="num">MỤC 2</span><h2>Xác suất của mô hình và nhóm bệnh để tra cứu</h2></div>
+      <div class="sec-h"><span class="num">MỤC 2</span><h2>Xác suất và nhóm bệnh khớp</h2></div>
       <div id="probHead"><h3>Mô hình học máy</h3><p class="note" style="margin:0 0 10px">Random Forest xếp mẫu vào một trong <span id="nClass"></span> nhóm: mô bình thường của từng cơ quan và từng loại ung thư. Hiện 6 nhóm có xác suất cao nhất.</p></div>
       <div class="plot" id="probFig"></div>
       <ul class="legend" id="probLeg"><li><i class="key sq" style="background:#e66767"></i>● Ung thư</li><li><i class="key sq" style="background:#199e70"></i>○ Mô bình thường</li></ul>
-      <div id="panelBox" style="margin-top:22px"><h3>Nhóm bệnh có chứa các gen đã nhập (chỉ để tra cứu)</h3><p class="note" id="panelNote" style="margin:0 0 10px"></p>
+      <div id="panelBox" style="margin-top:22px"><h3>Đối chiếu ngân hàng gen (nhóm bệnh)</h3><p class="note" id="panelNote" style="margin:0 0 10px"></p>
         <div class="plot" id="panelFig"></div>
         <ul class="legend"><li><i class="key sq" style="background:#e66767"></i>Điểm bất thường từ 50%</li><li><i class="key sq" style="background:#199e70"></i>Dưới 50%</li></ul></div>
     </section>
@@ -499,7 +500,7 @@ footer a{color:var(--soft)}
   <header class="mast">
     <p class="eyebrow">Phân tích tiên lượng sống</p>
     <h1>Đường cong sống còn theo mẫu vừa nhập</h1>
-    <p class="lede">Khi mẫu được kết luận là một trong 5 loại ung thư của mô hình học máy, đường cong được ước tính bằng mô hình Cox khớp trên thời gian sống thật của bệnh nhân TCGA; mô hình này chỉ tiên lượng yếu (chỉ số C khoảng 0,6), nên đó là mức trung bình cho các khối u tương tự, không phải dự đoán cho một người. Trang không gọi tên bệnh khác từ biểu hiện gen, nhưng bạn có thể chọn một bệnh ở ô "Đường cong tham khảo" để xem số liệu sống còn đã công bố (có trích nguồn) hoặc tuổi tử vong ghi trong chú giải HPO. Mọi đường cong đều đặt cạnh người khỏe mạnh cùng tuổi, cùng giới (bảng sống dân số Hoa Kỳ 2023).</p>
+    <p class="lede">Khi mẫu được kết luận là một trong 5 loại ung thư của mô hình học máy, đường cong được ước tính bằng mô hình Cox khớp trên thời gian sống thật của bệnh nhân TCGA; mô hình này chỉ tiên lượng yếu (chỉ số C khoảng 0,6), nên đó là mức trung bình cho các khối u tương tự, không phải dự đoán cho một người. Khi mẫu được kết luận là một bệnh khác có số liệu, đường cong dựng từ số liệu sống còn đã công bố; bạn cũng có thể chọn bất kỳ bệnh nào ở ô "Đường cong tham khảo" để xem số liệu sống còn đã công bố (có trích nguồn) hoặc tuổi tử vong ghi trong chú giải HPO. Mọi đường cong đều đặt cạnh người khỏe mạnh cùng tuổi, cùng giới (bảng sống dân số Hoa Kỳ 2023).</p>
   </header>
   <div class="card" id="psCard">
     <div class="sec-h"><h2 id="psTitle">Đường cong sống còn dự đoán</h2><p id="psSub"></p></div>
@@ -507,7 +508,7 @@ footer a{color:var(--soft)}
       <label>Tuổi <input type="number" id="psAge" min="0" max="100" step="1" value="60" inputmode="numeric"></label>
       <label>Giới <select id="psSex"><option value="m">Nam</option><option value="f">Nữ</option></select></label>
       <label class="ps-dis">Đường cong tham khảo <select id="psDis"><option value="">— Theo kết luận của mẫu —</option></select></label>
-      <span class="note">Tuổi và giới dùng cho cả đường người khỏe mạnh và đường người bệnh. Ô "Đường cong tham khảo" cho xem số liệu sống còn đã công bố của một bệnh bạn chọn; trang không tự gọi tên bệnh từ biểu hiện gen.</span>
+      <span class="note">Tuổi và giới dùng cho cả đường người khỏe mạnh và đường người bệnh. Ô "Đường cong tham khảo" cho xem số liệu sống còn đã công bố của một bệnh bạn chọn; đường cong mặc định là của bệnh trang kết luận cho mẫu.</span>
     </div>
     <p class="ps-warn" id="psWarn" hidden></p>
     <dl class="tiles" id="psTiles"></dl>
@@ -1578,8 +1579,8 @@ function describeInput() {
   if (tf) { el('br', null, msg); msg.append(tf === '__auto' ? 'Tệp ghi loại mô là "Không biết": trang sẽ tự đoán mô (dễ bỏ sót ung thư hơn).' : `Loại mô đọc từ dòng ghi chú trong tệp: ${tissueVn(tf)} (đã chọn sẵn ở ô "Loại mô của mẫu").`); }
 }
 // Mẫu thật lấy từ TCGA (GDC): mô ung thư đại trực tràng TCGA-A6-2679-01A, đơn vị log2(TPM + 1)
-const SAMPLE_NAME = 'mau_TCGA-A6-2679-01A.csv';
-const SAMPLE_CSV = 'gene,expression\nGUCA2A,6.37\nMMP7,4.10\nCLCA4,2.53\nCA2,6.71\nAQP8,4.19\nCDH3,5.55\n';
+const SAMPLE_NAME = 'mau_TCGA-A6-2679-01A-dai_trang.csv';
+const SAMPLE_CSV = '# Loại mô: Đại tràng (Colon)\nGene,Value\nGUCA2A,6.37\nMMP7,4.10\nCLCA4,2.53\nCA2,6.71\nAQP8,4.19\nCDH3,5.55\n';
 // Mẫu điền nhanh: mẫu THẬT trong tập kiểm tra (mô hình chưa từng thấy), lấy từ UCSC Xena Toil
 const exText = (e, title) => `# ${title}: ${e.id} (${e.det}; dữ liệu thật, tập kiểm tra)\n` + e.rows.map(([g, v]) => `${g}, ${v.toFixed(2)}`).join('\n');
 const FILLS = {
@@ -1783,11 +1784,14 @@ function panelEngine(items) {
   const out = pool.filter(it => it.dev > 0).length, fracIn = pool.length ? pool.reduce((s, it) => s + (1 - it.dev), 0) / pool.length : 1;
   const onlyHk = !pool.length && items.some(it => it.hk) && !items.some(it => it.inModel);
   // Quá ít gen có khoảng tham chiếu thì không kết luận (kể cả "khỏe mạnh")
-  // Mức biểu hiện mRNA không chẩn đoán được bệnh di truyền, nên bộ này KHÔNG gọi tên bệnh: chỉ báo "gen lệch khoảng tham chiếu" (abn).
-  // disease / cands chỉ còn dùng để xếp danh sách tra cứu ở mục 2.
-  const state = onlyHk ? 'unsure' : !pool.length ? null : pool.length < MIN_POOL ? 'na' : disease || cands.length || out / pool.length >= .2 ? 'abn' : 'healthy';
-  const also = disease ? list.filter(m => m !== disease && m.score >= .5 && m.k === disease.k && m.P.prio === 0).slice(0, 3) : [];
-  return { pool, known, list, disease, cands, state, out, fracIn, onlyHk, also };
+  // Kết luận bệnh: nhóm rõ nhất; nếu nhiều nhóm ngang nhau thì lấy nhóm khớp nhất (ghi các nhóm còn lại);
+  // nếu không nhóm nào đạt 50% mà vẫn có từ 20% gen lệch thì lấy nhóm có gen lệch, làm giàu ý nghĩa nhất
+  const fr = pool.length ? out / pool.length : 0;
+  const dz = disease || cands[0] || (fr >= .2 ? list.find(m => m.abn > 0) : null) || null;
+  const how = disease ? 'clear' : cands.length ? 'ambig' : dz ? 'weak' : null;
+  const state = onlyHk ? 'unsure' : !pool.length ? null : pool.length < MIN_POOL ? 'na' : dz ? 'sick' : fr >= .2 ? 'abn' : 'healthy';
+  const also = dz ? (how === 'ambig' ? cands.slice(1) : list.filter(m => m !== dz && m.score >= .5 && m.k === dz.k && m.P.prio === 0).slice(0, 3)) : [];
+  return { pool, known, list, disease, cands, dz, how, state, out, fracIn, onlyHk, also };
 }
 
 /* ---------- Kết hợp hai bộ máy ----------
@@ -1822,9 +1826,10 @@ function predict(rows, tissueSel, warn) {
   const mlOk = ml && ml.state !== 'oos', peOk = pe.state && pe.state !== 'na';
   // Bộ máy chính: có bệnh được ưu tiên; nếu cả hai cùng kết luận thì ưu tiên mô hình học máy
   let primary = 'na';
-  if (mlOk && (ml.state === 'sick' || !peOk || pe.state !== 'abn')) primary = 'ml';
+  const peBad = pe.state === 'sick' || pe.state === 'abn';
+  if (mlOk && (ml.state === 'sick' || !peOk || !peBad)) primary = 'ml';
   else if (peOk || pe.onlyHk) primary = 'panel';
-  if (mlOk && ml.state !== 'sick' && pe.state === 'abn' && pe.out > 0) primary = 'panel';
+  if (mlOk && ml.state !== 'sick' && peBad && pe.out > 0) primary = 'panel';
   // Lý do không đánh giá được
   const na = [];
   const known = rows.filter(r => r.sym).length, vals = rows.map(r => r.v);
@@ -1904,11 +1909,19 @@ function renderResults() {
     el('span', 'chip', meta, `Bộ máy: Random Forest · ${ml.used}/${NF} gen của mô hình`);
     el('span', 'chip' + (acc < .75 ? ' warn' : ''), meta, (ml.sub.full ? 'Mô hình đầy đủ' : `Huấn luyện lại với đúng ${ml.used} gen này${ml.sub.organ ? ' (chỉ mô ' + organVn(ml.sub.organ) + ')' : ''}`) + ` · đúng ${pct(acc, 0)} trên tập kiểm tra dữ liệu thật (TCGA/GTEx, tách theo bệnh nhân)`);
   } else {
-    if (pe.state === 'abn') {
+    if (pe.state === 'sick') {
+      const d = pe.dz, outs = d.its.filter(it => it.dev > 0);
+      tag('⚠ Trạng thái: phát hiện dấu hiệu bệnh'); title(d.P.name);
+      sub(`${outs.length}/${d.k} gen của nhóm bệnh này có trong mẫu nằm ngoài ${refName} (${listG(outs)}; nguồn nhóm bệnh: ${d.P.src}).` +
+        (pe.how === 'ambig' ? ` Các nhóm cũng khớp gần như vậy: ${pe.also.map(m => m.P.name).join(', ')}.` : pe.also.length ? ` Cũng khớp như vậy: ${pe.also.map(m => m.P.name).join(', ')}.` : '') +
+        (pe.how === 'weak' ? ' Không nhóm nào có từ một nửa số gen lệch, nên đây là nhóm khớp nhất trong các nhóm có gen lệch.' : '') +
+        ' Kết luận dựa trên mức biểu hiện gen; với bệnh di truyền cần xác nhận bằng xét nghiệm gen.');
+      big(`${outs.length}/${d.k} gen`, `của nhóm bệnh lệch khoảng tham chiếu (${pe.out}/${pe.pool.length} gen của mẫu lệch)`);
+    } else if (pe.state === 'abn') {
       const outs = pe.pool.filter(it => it.dev > 0);
       tag('⚠ Trạng thái: biểu hiện gen bất thường'); title(`${outs.length}/${pe.pool.length} gen lệch khoảng tham chiếu`);
-      sub(`Các gen ${listG(outs)} nằm ngoài ${refName}. Trang không gọi tên bệnh: mức biểu hiện mRNA không đủ để chẩn đoán bệnh di truyền (bệnh di truyền được xác định bằng giải trình tự tìm biến thể gây bệnh), và một gen lệch có thể do mô, tuổi hay cách xử lý mẫu. Mục 2 liệt kê các nhóm bệnh có chứa những gen này chỉ để tra cứu.`);
-      big(`${outs.length}/${pe.pool.length} gen`, `lệch khỏi khoảng tham chiếu (mức lệch trung bình ${pct(1 - pe.fracIn, 0)})`);
+      sub(`Các gen ${listG(outs)} nằm ngoài ${refName}, nhưng không thuộc nhóm bệnh nào trong ngân hàng gen.`);
+      big(`${outs.length}/${pe.pool.length} gen`, 'lệch khỏi khoảng tham chiếu');
     } else if (pe.state === 'healthy') {
       tag('✓ Trạng thái: KHỎE MẠNH / BÌNH THƯỜNG (Healthy Control)'); title('Không phát hiện dấu hiệu bệnh');
       const flag = pe.list.filter(m => m.abn > 0);
@@ -1924,7 +1937,7 @@ function renderResults() {
       big(pct(pe.fracIn, 0), 'mức nằm trong khoảng tham chiếu');
     }
     el('span', 'chip', meta, `Bộ máy: đối chiếu khoảng tham chiếu · ${pe.pool.length} gen có khoảng tham chiếu`);
-    if (pe.list.length) el('span', 'chip', meta, `${pe.list.length.toLocaleString('vi-VN')} nhóm bệnh có chứa các gen này (chỉ để tra cứu)`);
+    if (pe.list.length) el('span', 'chip', meta, `${pe.list.length.toLocaleString('vi-VN')} nhóm bệnh có chứa các gen này`);
   }
   el('span', 'chip', meta, `Mô tham chiếu: ${R.tissue ? tissueVn(R.tissue) : 'chưa xác định'} (${TISSUE_HOW[R.tissueHow]})`);
   const noref = R.items.filter(it => it.sym && it.ref.none && !it.inModel).length, unk = R.items.filter(it => !it.sym).length;
@@ -1935,7 +1948,7 @@ function renderResults() {
   // Kết luận phụ của bộ máy còn lại
   const notes = [];
   if (R.primary === 'panel' && ml && ml.state !== 'oos') notes.push(`Random Forest với ${ml.used} gen biểu hiện: ${ml.state === 'sick' ? CLASSES[ml.tumorK].name.toLowerCase() + ' ' + pct(ml.p[ml.tumorK], 1) : ml.state === 'healthy' ? 'mô bình thường (' + pct(1 - ml.pT, 1) + ')' : 'chưa đủ chắc chắn'}.`);
-  if (R.primary === 'ml' && pe.pool.length) notes.push(`${pe.pool.length} gen ngoài mô hình: ${pe.state === 'healthy' ? 'nằm trong khoảng tham chiếu' : pe.state === 'na' ? 'quá ít để kết luận riêng' : pe.out + ' gen lệch khoảng tham chiếu (không gọi tên bệnh)'}.`);
+  if (R.primary === 'ml' && pe.pool.length) notes.push(`${pe.pool.length} gen ngoài mô hình: ${pe.state === 'healthy' ? 'nằm trong khoảng tham chiếu' : pe.state === 'na' ? 'quá ít để kết luận riêng' : pe.out + ' gen lệch khoảng tham chiếu' + (pe.dz ? ', khớp nhất với ' + pe.dz.P.name : '')}.`);
   notes.forEach(t => el('span', 'chip', meta, 'Thêm: ' + t));
 
   // Mục 2: xác suất (mô hình học máy) và mức khớp nhóm bệnh (ngân hàng gen)
@@ -1978,8 +1991,8 @@ function drawProb(host) {
 }
 function drawPanels(host) {
   const pe = RES.pe, top = pe.list.slice(0, 8);
-  $('#panelNote').textContent = `Chỉ để tra cứu, không phải chẩn đoán: mức biểu hiện mRNA không xác định được bệnh di truyền. ${pe.list.length.toLocaleString('vi-VN')} nhóm bệnh có chứa ít nhất một gen bạn nhập (ngoài các gen của mô hình học máy). Xếp theo mức làm giàu (p siêu bội nhỏ nhất trước; nhóm bệnh tuyển chọn của đề tài được ưu tiên). Thanh cho biết điểm bất thường: trung bình mức lệch khỏi Panel Khỏe mạnh của các gen khớp (0% = mọi gen trong ngưỡng). p là xác suất khớp ngẫu nhiên theo kiểm định siêu bội.`;
-  barList(host, top.map(m => ({ label: `${m.P.name} · ${m.P.src}`, v: m.score, txt: `${pct(m.score, 0)} · ${m.k}/${m.Kp} gen`, col: AXIS, m })), 'Nhóm bệnh có chứa các gen đã nhập (tra cứu)',
+  $('#panelNote').textContent = `${pe.list.length.toLocaleString('vi-VN')} nhóm bệnh có chứa ít nhất một gen bạn nhập (ngoài các gen của mô hình học máy). Xếp theo mức làm giàu (p siêu bội nhỏ nhất trước; nhóm bệnh tuyển chọn của đề tài được ưu tiên). Thanh cho biết điểm bất thường: trung bình mức lệch khỏi Panel Khỏe mạnh của các gen khớp (0% = mọi gen trong ngưỡng). p là xác suất khớp ngẫu nhiên theo kiểm định siêu bội.`;
+  barList(host, top.map(m => ({ label: `${m.P.name} · ${m.P.src}`, v: m.score, txt: `${pct(m.score, 0)} · ${m.k}/${m.Kp} gen`, col: m === pe.dz ? C_UP : AXIS, m })), 'Mức khớp nhóm bệnh',
     (t, o) => { tipHead(t, o.m.P.name); tipRow(t, null, `${o.m.k}/${o.m.Kp}`, 'gen khớp: ' + listG(o.m.its)); tipRow(t, o.col, pct(o.m.score, 1), 'điểm bất thường'); tipRow(t, null, o.m.p < 1e-4 ? o.m.p.toExponential(1).replace('.', ',') : vi(o.m.p, 4), 'p siêu bội'); tipRow(t, null, o.m.P.src, 'nguồn'); });
 }
 
@@ -2295,12 +2308,13 @@ function survivalFor(R) {
     const user = cox.map((v, t) => healthy[t] * Math.min(1, v / EX.curve[t]));
     return { method: 'cox', cancer, M, EX, healthy, user, cohort: kmCurve(SURV[key].rows), hr: Math.exp(lpU), parts, used: parts.filter(o => o.v !== null).length, capped: parts.filter(o => o.capped).length, A, sex };
   }
-  if (PS_DIS !== '') {   // đường cong tham khảo của bệnh người dùng chọn, không phải kết luận cho mẫu
-    const P = PANELS[+PS_DIS], D = dsurvFor(P);
+  const auto = PS_DIS === '' && R && R.primary === 'panel' && R.state === 'sick';
+  if (PS_DIS !== '' || auto) {   // bệnh người dùng chọn, hoặc bệnh trang kết luận cho mẫu
+    const P = auto ? R.pe.dz.P : PANELS[+PS_DIS], D = dsurvFor(P);
     if (!D) return { method: 'none', why: 'nodata', name: P.name, healthy, A, sex };
     const c = diseaseCurve(D, A, sex);
     if (!c.curve) return { method: 'none', why: c.past ? 'past' : 'nodata', name: P.name, D, healthy, A, sex };
-    return { method: D.m === 'hpo' ? 'hpo' : 'pub', name: P.name, D, C: c, user: c.curve, healthy, A, sex, ref: true };
+    return { method: D.m === 'hpo' ? 'hpo' : 'pub', name: P.name, D, C: c, user: c.curve, healthy, A, sex, ref: !auto };
   }
   return { method: 'none', why: R.state === 'healthy' ? 'healthy' : R.primary === 'na' ? 'na' : R.state === 'abn' ? 'abn' : R.state === 'unsure' ? 'unsure' : 'nodata', healthy, A, sex };
 }
@@ -2345,7 +2359,7 @@ function renderPS() {
     $('#psSub').textContent = P.why === 'healthy' ? 'Mẫu được kết luận là mô bình thường, nên không có đường cong bệnh. Đường người khỏe mạnh cùng tuổi, giới được vẽ để tham khảo.'
       : P.why === 'na' ? 'Trang không đánh giá được mẫu này, nên không có tiên lượng.'
       : P.why === 'unsure' ? 'Mô hình chưa phân định được mô lành hay mô ung thư, nên trang không vẽ đường cong.'
-      : P.why === 'abn' ? 'Mẫu có gen lệch khoảng tham chiếu, nhưng trang không gọi tên bệnh từ mức biểu hiện gen, nên không có đường cong riêng cho mẫu. Muốn xem số liệu sống còn của một bệnh cụ thể, hãy chọn bệnh đó ở ô "Đường cong tham khảo" phía trên.'
+      : P.why === 'abn' ? 'Mẫu có gen lệch khoảng tham chiếu nhưng không thuộc nhóm bệnh nào trong ngân hàng gen, nên không có đường cong riêng cho mẫu. Muốn xem số liệu sống còn của một bệnh cụ thể, hãy chọn bệnh đó ở ô "Đường cong tham khảo" phía trên.'
       : P.why === 'past' ? `Theo chú giải HPO của ${P.name}, người bệnh được ghi nhận đều mất trước tuổi ${P.A}. Không có số liệu cho người bệnh ở tuổi bạn nhập; hãy nhập tuổi nhỏ hơn.`
       : P.name ? `Chưa tìm được số liệu sống còn đã công bố cho ${P.name}. Trang không vẽ đường cong giả định.` : 'Không có số liệu sống còn cho kết luận của mẫu này.';
     if (P.why === 'healthy') { drawPS($('#psFig'), { healthy: P.healthy, user: null, cohort: null }); legendPS([[C_NORM, `Người khỏe mạnh ${who} (bảng sống Hoa Kỳ 2023)`]]); $('#psRead').textContent = `Người khỏe mạnh ${who}: còn sống sau 5 năm ${pct(survAt(P.healthy, 60), 0)}, sau 10 năm ${pct(survAt(P.healthy, 120), 0)}.`; }
@@ -2376,8 +2390,8 @@ function renderPS() {
   // Bệnh ngoài 5 loại ung thư: số liệu đã công bố hoặc chú giải HPO
   $('#psContribH').hidden = true; $('#psContrib').textContent = ''; $('#psContribHead').textContent = '';
   const D = P.D, C = P.C;
-  $('#psTitle').textContent = `Đường cong tham khảo: ${P.name}`;
-  $('#psSub').textContent = 'Đây là số liệu của bệnh bạn chọn, không phải kết luận cho mẫu vừa nhập. ' + (P.method === 'hpo' ? 'Bệnh hiếm: đường cong dựng từ tuổi tử vong ghi trong chú giải Human Phenotype Ontology (HPO). ' : 'Đường cong dựng từ số liệu sống còn đã công bố (trích nguồn bên dưới). ') + `Áp dụng cho người ${who} mắc bệnh này.`;
+  $('#psTitle').textContent = (P.ref ? 'Đường cong tham khảo: ' : 'Đường cong sống còn: ') + P.name;
+  $('#psSub').textContent = (P.ref ? 'Đây là số liệu của bệnh bạn chọn, không phải kết luận cho mẫu vừa nhập. ' : 'Bệnh trang kết luận cho mẫu vừa nhập; đường cong là mức trung bình của người mắc bệnh này theo y văn. ') + (P.method === 'hpo' ? 'Bệnh hiếm: đường cong dựng từ tuổi tử vong ghi trong chú giải Human Phenotype Ontology (HPO). ' : 'Đường cong dựng từ số liệu sống còn đã công bố (trích nguồn bên dưới). ') + `Áp dụng cho người ${who} mắc bệnh này.`;
   tile('Còn sống sau 1 năm', both(12)); tile('Còn sống sau 5 năm', both(60)); tile('Còn sống sau 10 năm', both(120));
   tile('Trung vị sống còn', med === null ? `trên ${SURV_MAX / 12} năm` : med < 24 ? `${vi(med, 0)} tháng` : `${vi(med / 12, 1)} năm`);
   drawPS($('#psFig'), P);
@@ -2765,7 +2779,7 @@ function geneState(sym) {
   const R = RES || demoRes(), it = R.items.find(o => o.sym === sym); if (!it) return null;
   return { v: it.v, z: it.dir, ref: refM(it), lo: it.ref.none ? it.v : it.ref.lo, hi: it.ref.none ? it.v : it.ref.hi, abn: it.dev > 0 };
 }
-function diseaseName() { if (!RES || RES.state !== 'sick' || RES.primary !== 'ml') return ''; return CLASSES[RES.ml.tumorK].full; }
+function diseaseName() { if (!RES || RES.state !== 'sick') return ''; return RES.primary === 'ml' ? CLASSES[RES.ml.tumorK].full : RES.pe.dz.P.name; }
 let molReq = 0;
 async function showProtein(sym) {
   const req = ++molReq; mol.gene = sym;
@@ -2847,7 +2861,7 @@ function initGel() {
 }
 // Dữ liệu cho mô phỏng 3D: mọi phần của cảnh đều dựng từ một kết quả phân tích R
 function verdictOf(R) {
-  if (R.state === 'sick') return 'Phát hiện dấu hiệu: ' + CLASSES[R.ml.tumorK].full;
+  if (R.state === 'sick') return 'Phát hiện dấu hiệu: ' + (R.primary === 'ml' ? CLASSES[R.ml.tumorK].full : R.pe.dz.P.name);
   if (R.state === 'abn') return `Biểu hiện gen bất thường: ${R.pe.out}/${R.pe.pool.length} gen lệch khoảng tham chiếu`;
   if (R.state === 'healthy') return 'Khỏe mạnh / Bình thường (Healthy Control)';
   if (R.state === 'na') return 'Không đánh giá được' + (R.na && R.na.length ? ': ' + R.na[0] : '');
